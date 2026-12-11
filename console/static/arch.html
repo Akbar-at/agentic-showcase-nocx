@@ -52,6 +52,7 @@ h1 { font-size: 26px; margin: 0; letter-spacing: -.01em; }
 .items { display: grid; grid-template-columns: max-content 1fr; gap: 5px 14px; margin: 0; font-size: 13.5px; }
 .items dt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; color: var(--text); padding-top: 1px; }
 .items dd { margin: 0; color: var(--text-2); }
+.items .srv { color: var(--c); font-weight: 700; padding-top: 4px; }
 .items dt.gate::after, .gate-tag { content: "approval"; font: 600 10px var(--font); color: var(--warn); border: 1px solid #e3b25a;
   background: var(--warn-bg); border-radius: 3px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
 
@@ -167,7 +168,7 @@ h3.sec.first { margin-top: 4px; }
   <div class="biz">
     <div class="stage"><span class="sn">1</span><b>Detect</b>
       <p class="q">What broke, and how bad?</p>
-      <p>Groups the alarm storm into real faults and finds the hub that took other sites down.</p>
+      <p>Groups the alarm storm into real faults, finds the hub that took other sites down, and checks live weather and news.</p>
       <p class="out">Sites down · subscribers affected</p></div>
     <div class="stage"><span class="sn">2</span><b>Value</b>
       <p class="q">How much money is at risk per hour?</p>
@@ -225,13 +226,19 @@ h3.sec.first { margin-top: 4px; }
       </dl>
     </div>
     <div class="box cap" style="--c: var(--c-mcp)">
-      <div class="cap-head"><h3>MCP</h3><span class="what">Network data — <code>telco_noc</code> server (simulated OSS/NMS)</span></div>
+      <div class="cap-head"><h3>MCP</h3><span class="what">Network data and live field context — 2 servers</span></div>
       <dl class="items">
+        <dt class="srv">telco_noc</dt><dd class="srv">Simulated OSS/NMS</dd>
         <dt>list_active_incidents</dt><dd>Open incidents per region and their clock</dd>
         <dt>get_incident_alarms</dt><dd>Active alarms, battery left, blocked sites, teams</dd>
         <dt>get_site_info</dt><dd>Site inventory: traffic, subscribers, enterprise, critical</dd>
         <dt>get_site_kpis</dt><dd>Traffic and IDR exposure at the current hour</dd>
         <dt>get_hub_topology</dt><dd>Hub and the downstream sites it feeds</dd>
+        <dt class="srv">field_context</dt><dd class="srv">Live: Open-Meteo weather, Google News (Tavily fallback)</dd>
+        <dt>get_incident_weather</dt><dd>Rain, storm and wind risk for the impacted areas</dd>
+        <dt>get_weather_forecast</dt><dd>Hourly forecast for any coordinate</dd>
+        <dt>get_incident_news</dt><dd>Latest PLN outage, flood and landslide news for the area</dd>
+        <dt>search_latest_news</dt><dd>Grounding search on any topic, last 7 days</dd>
       </dl>
     </div>
     <div class="box cap" style="--c: var(--c-tool)">
@@ -306,6 +313,11 @@ h3.sec.first { margin-top: 4px; }
       <span>Asks for alarms, hub topology, site KPIs → gets root causes, isolated sites, traffic and IDR per hour</span>
       <span class="where">Tool line in chat</span></div>
 
+    <div class="e2e-row"><span class="no">4b</span>
+      <span class="ft"><i style="--c: var(--accent)">AI agent</i><b>⇄</b><i style="--c: var(--c-mcp)">MCP</i></span>
+      <span><code>field_context</code>: live weather forecast (Open-Meteo) and latest news (Google News) for the impacted areas</span>
+      <span class="where">Ticket step: Field conditions</span></div>
+
     <div class="e2e-row"><span class="no">5</span>
       <span class="ft"><i style="--c: var(--accent)">AI agent</i><b>⇄</b><i style="--c: var(--c-rag)">RAG</i></span>
       <span>Searches the knowledge base → SOP and policy passages with doc IDs (e.g. SOP-TX-002)</span>
@@ -344,9 +356,9 @@ h3.sec.first { margin-top: 4px; }
 
   <h3 class="sec">Tech stack</h3>
   <div class="stack">
-    <span><b>LLM</b>DeepSeek Flash · TokenHub</span>
+    <span><b>LLM</b>DeepSeek Flash · TokenHub</span><span><b>Live data</b>Open-Meteo · Google News</span>
     <span><b>Agent</b>LangChain DeepAgents · LangGraph</span>
-    <span><b>MCP</b>FastMCP server</span>
+    <span><b>MCP</b>FastMCP: telco_noc, field_context</span>
     <span><b>RAG</b>BM25 search</span>
     <span><b>Engine</b>Python</span>
     <span><b>Console</b>FastAPI · Leaflet · Chart.js</span>

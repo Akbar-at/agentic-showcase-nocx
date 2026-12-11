@@ -170,3 +170,40 @@ def test_mcp_server_tools_direct():
     assert alarms["blocked_sites"][0]["site_id"] == "SUM-SBL-001"
     topo = json.loads(srv.get_hub_topology("SUM-PCB-001"))
     assert "SUM-BRS-001" in topo["downstream_sites"]
+
+
+@pytest.mark.unit
+def test_forecast_summary_flags_heavy_rain():
+    from Financial_Agent.telco import context
+    hourly = {"time": [f"2026-12-11T{h:02d}:00" for h in range(13, 19)],
+              "precipitation": [0, 0.1, 0, 7.0, 0.9, 0.2], "precipitation_probability": [16, 39, 69, 90, 95, 90],
+              "wind_gusts_10m": [13, 12, 18, 17, 17, 10], "temperature_2m": [33.6, 33.3, 31.2, 26.6, 26.6, 26.8],
+              "weather_code": [1, 51, 3, 81, 61, 3]}
+    s = context.summarize_forecast(hourly, 6)
+    assert s["risk"] == "High" and s["peak_rain_at"] == "16:00" and s["peak_rain_mm_h"] == 7.0
+    calm = context.summarize_forecast({**hourly, "precipitation": [0] * 6, "precipitation_probability": [5] * 6,
+                                       "weather_code": [1] * 6}, 6)
+    assert calm["risk"] == "Low"
+
+
+@pytest.mark.unit
+def test_google_news_rss_parsing():
+    from Financial_Agent.telco import context
+    xml = b"""<?xml version="1.0"?><rss><channel>
+      <item><title>Listrik Medan padam - detikcom</title><link>https://example.org/a</link>
+        <pubDate>Thu, 10 Dec 2026 15:19:00 GMT</pubDate><source url="https://detik.com">detikcom</source></item>
+      <item><title>Banjir Medan</title><link>https://example.org/b</link><pubDate>bad date</pubDate></item>
+    </channel></rss>"""
+    items = context.parse_google_news_rss(xml, 5)
+    assert items[0]["title"] == "Listrik Medan padam" and items[0]["source"] == "detikcom"
+    assert len(items) == 2 and items[1]["published"] == "bad date"
+
+
+@pytest.mark.mcp
+def test_field_context_server_tools_registered():
+    import asyncio
+    from Financial_Agent.mcp_servers.servers import field_context_server as srv
+    names = {t.name for t in asyncio.run(srv.mcp.list_tools())}
+    assert names == {"get_incident_weather", "get_weather_forecast", "get_incident_news", "search_latest_news"}
+    for inc in INCIDENTS:
+        assert data.load_incident(inc).get("news_queries")

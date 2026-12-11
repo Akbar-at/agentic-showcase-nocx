@@ -9,6 +9,11 @@
     "T-DELTA",
     "T-ECHO"
   ],
+  "news_queries": [
+    "banjir Jakarta Utara",
+    "pemadaman listrik PLN Jakarta Utara",
+    "genangan Kelapa Gading"
+  ],
   "blocked_sites": [
     {
       "site_id": "JKT-PLU-001",

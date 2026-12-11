@@ -7,7 +7,7 @@ const S = {
   step: 1, streamed: false, streaming: false, shownAlarms: 0, selected: null, newSites: new Set(),
   weights: { revenue: 1, churn: 1, sla: 1, critical_penalty_idr_h: 15000000 }, teamIds: null,
   filters: { prio: new Set(), teams: new Set(), layers: new Set(["healthy"]) },
-  runId: null, es: null, fitted: false,
+  runId: null, es: null, fitted: false, context: null, contextFor: null,
 };
 const STEPS = [
   { n: 1, title: "Alarm", sub: "Notification in" },
@@ -320,6 +320,7 @@ function stepTicket() {
       <dl class="meta"><dt>Detected</dt><dd>${esc(inc.detected_at.slice(11, 16))} WIB</dd><dt>Region</dt><dd>${esc(inc.region)}</dd>
       <dt>Alarms → faults</dt><dd>${v.alarms.length} → ${p.tasks.length}</dd>${blocked.length ? `<dt>Access</dt><dd>${blocked.map((b) => esc(short(b.site_id)) + ": " + esc(b.reason)).join("; ")}</dd>` : ""}</dl></div>
     <h4>Root causes</h4><div class="card">${causes}</div>
+    ${contextCard()}
     <h4>Who is impacted</h4>
     <div class="bignums"><div class="bn hl"><div class="l">Subscribers impacted now</div><div class="v">${fmtN(sm.subscribers_affected)}</div><div class="s">+${fmtN(sm.subscribers_at_risk)} at risk on battery</div></div>
       <div class="bn"><div class="l">Business impact</div><div class="v">IDR ${fmtM(sm.impact_rate_idr_h)}</div><div class="s">per hour · revenue ${fmtM(sm.revenue_rate_idr_h)}</div></div>
@@ -332,6 +333,32 @@ function stepTicket() {
        <td>${esc(FAULT[t.fault] || t.fault)}</td>
        <td>${t.battery_remaining_h != null ? `<span class="status next">Battery ${t.battery_remaining_h} h</span>` : '<span class="status block">Down</span>'}</td>
        <td class="num">${fmtN(t.subscribers_affected)}<div class="seg-mini" style="margin-left:auto">${segbar(t.segments)}</div></td></tr>`).join("")}</tbody></table>`;
+}
+
+/* Live field context (MCP field_context: Open-Meteo + Google News) */
+const RISKCOL = { High: "var(--p1)", Medium: "var(--p2)", Low: "var(--good)", Unknown: "var(--muted)" };
+async function loadContext() {
+  const inc = S.inc;
+  if (S.contextFor === inc) return;
+  S.contextFor = inc; S.context = null;
+  try { S.context = await api(`/api/context/${inc}`); } catch (e) { S.context = { error: e.message }; }
+  if (S.inc === inc && (S.step === 2 || S.step === 4)) renderStep(false);
+}
+function contextCard() {
+  const c = S.context;
+  if (!c) return `<h4>Field conditions · live</h4><div class="card muted">Loading live weather and news…</div>`;
+  if (c.error) return `<h4>Field conditions · live</h4><div class="card muted">Live context unavailable: ${esc(c.error)}</div>`;
+  const w = c.weather, n = c.news;
+  const wx = w.error ? `<div class="muted">${esc(w.error)}</div>` : w.areas.map((a) => `<div class="wx-row">
+      <span class="wx-risk" style="color:${RISKCOL[a.risk]}">${esc(a.risk)}</span>
+      <span><b>${esc(a.name)}</b> <span class="sub">${esc(a.now.condition)}, ${a.now.temp_c}°C now · peak ${a.peak_rain_mm_h} mm/h at ${esc(a.peak_rain_at)} · rain chance ${a.max_rain_probability_pct}%</span></span></div>`).join("");
+  const note = !w.error && w.areas.length ? `<div class="wx-note">${esc(w.areas[0].notes[0])}</div>` : "";
+  const news = n.results.length ? n.results.slice(0, 4).map((it) => `<div class="news-row"><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.title)}</a>
+      <div class="sub">${esc(it.source)} · ${esc(it.published)}</div></div>`).join("") : `<div class="muted">${esc((n.errors || [])[0] || "No recent news found.")}</div>`;
+  return `<h4>Field conditions · live</h4>
+    <div class="card"><div class="row-between"><b>Weather, next 12 h</b><span class="sub">${esc(w.source || "")} · overall <b style="color:${RISKCOL[w.overall_risk] || "inherit"}">${esc(w.overall_risk || "–")}</b></span></div>${wx}${note}</div>
+    <div class="card"><div class="row-between"><b>Latest news</b><span class="sub">${esc((n.sources || []).join(", "))} · last 7 days</span></div>${news}
+      <div class="sub" style="margin-top:6px">Real, current weather and news; the incident itself is simulated.</div></div>`;
 }
 
 /* Step 3: prioritization */
@@ -397,8 +424,10 @@ function stepDispatch() {
         <span class="sub">${esc(r.capabilities.join(", "))} · ${r.stops.length} stops · ${r.km} km · done ${esc(r.done_at || "–")}</span></div>
         <div class="route">${r.stops.length ? r.stops.map((s, i) => `${i ? '<span class="arr">→</span>' : ""}<span class="stop"><span class="pri ${s.priority}">${s.priority}</span>${esc(S.sitesById[s.site_id].name)}</span>`).join("") : '<span class="sub">Idle — standby</span>'}</div></div>`).join("")}</div>`;
   }).join("");
+  const wx = S.context && S.context.weather && !S.context.weather.error ? S.context.weather : null;
+  const wxWarn = wx && wx.overall_risk !== "Low" ? `<div class="card wx-warn"><b>Weather ${esc(wx.overall_risk.toLowerCase())} risk</b> — ${esc(wx.areas[0].notes[0])} Peak ${wx.areas[0].peak_rain_mm_h} mm/h around ${esc(wx.areas[0].peak_rain_at)} in ${esc(wx.areas[0].name)}.</div>` : "";
   return head("Step 4 · Act", "Dispatch FME teams", "Each FME office sends its teams along a route ordered by value restored per hour. Map numbers now show the fix order.") +
-    officeCards +
+    wxWarn + officeCards +
     (remote.length ? `<h4>Remote first — no truck roll</h4><div class="card">${remote.map((t) => `<div class="row-between"><span>${esc(t.site_name)} · ${esc(FAULT[t.fault])}</span>
       <button class="btn small" data-reset="${esc(t.site_id)}">Remote reset</button></div>`).join("")}</div>` : "") +
     (blocked.length ? `<h4>Not dispatched</h4><div class="card">${blocked.map((t) => `<div>${esc(t.site_name)} — <span class="status block">${esc(t.reasons[0] || "blocked")}</span></div>`).join("")}</div>` : "") +
@@ -478,6 +507,7 @@ async function selectIncident(id) {
   $("toasts").innerHTML = "";
   $("chat").innerHTML = "";
   await refresh();
+  loadContext();
   toast("New incident detected", `${m.incident_id} · ${S.view.alarms.length} alarms · ${m.region}`, { label: "Open alarm console", fn: () => { goStep(1).then(streamAlarms); } });
 }
 
@@ -485,6 +515,7 @@ async function selectIncident(id) {
 const QUICK = [
   ["Triage & prioritize", "Triage this incident, give me the prioritized site fix list with field team routes and the bottom line, then execute the remote resets and dispatch the teams - I will approve each action here."],
   ["Explain the top P1", "Explain in 4 bullets why the top P1 site is first: traffic, subscribers by segment, business impact and distance."],
+  ["Field conditions", "Check the live weather and latest news for this incident's area. What could slow our field teams or explain the root causes? Cite sources and dates."],
   ["Re-plan after new alarm", "A new alarm arrived. Re-plan, tell me what changed versus the previous plan, and re-dispatch the teams - I will approve it here."],
   ["Management report", "Write the bottom-line management report for this incident: revenue protected, churn prevented and faster response versus naive dispatch."],
 ];

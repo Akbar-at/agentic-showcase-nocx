@@ -387,6 +387,7 @@ def build_incidents(sites: list[dict]) -> list[dict]:
         "detected_at": "2026-12-11T08:40:00+07:00",
         "region": "Jakarta Selatan / Pusat",
         "available_teams": ["T-ALPHA", "T-BRAVO", "T-CHARLIE", "T-ECHO"],
+        "news_queries": ["pemadaman listrik PLN Jakarta Selatan", "gangguan sinyal Jakarta", "banjir Jakarta Selatan"],
         "blocked_sites": [],
         "alarms": alarms1,
         "injections": [
@@ -445,6 +446,7 @@ def build_incidents(sites: list[dict]) -> list[dict]:
         "detected_at": "2026-12-11T17:30:00+07:00",
         "region": "Jakarta Utara",
         "available_teams": ["T-CHARLIE", "T-DELTA", "T-ECHO"],
+        "news_queries": ["banjir Jakarta Utara", "pemadaman listrik PLN Jakarta Utara", "genangan Kelapa Gading"],
         "blocked_sites": [{"site_id": "JKT-PLU-001", "reason": "Access road flooded > 50 cm (field safety rule)"}],
         "alarms": alarms2,
         "injections": [
@@ -498,6 +500,7 @@ def build_incidents(sites: list[dict]) -> list[dict]:
         "detected_at": "2026-12-11T19:10:00+07:00",
         "region": "North Sumatra (Medan, Deli Serdang, Karo, Simalungun)",
         "available_teams": ["T-KESAWAN", "T-DELI", "T-KUALA", "T-TOBA"],
+        "news_queries": ["longsor Jalan Jamin Ginting Berastagi", "pemadaman listrik PLN Medan", "banjir Medan Deli Serdang"],
         "blocked_sites": [{"site_id": "SUM-SBL-001", "reason": "Landslide on Jl. Jamin Ginting - road closed by BPBD (field safety rule)"}],
         "alarms": alarms3,
         "injections": [

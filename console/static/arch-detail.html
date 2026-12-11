@@ -224,7 +224,13 @@ footer { color: var(--muted); font-size: 12px; margin: 28px 0 8px; }
             <li>get_site_info</li>
             <li>get_site_kpis</li>
             <li>get_hub_topology</li>
-            <li class="sub">resource noc://network-summary · prompt instruction_manual · + yahoo_finance server</li>
+            <li class="sub">resource noc://network-summary · prompt instruction_manual</li>
+            <li class="sub" style="margin-top:6px"><b>field_context</b> (live)</li>
+            <li>get_incident_weather</li>
+            <li>get_weather_forecast</li>
+            <li>get_incident_news</li>
+            <li>search_latest_news</li>
+            <li class="sub">Open-Meteo forecast · Google News RSS, Tavily fallback · + yahoo_finance server</li>
           </ul>
         </div>
         <div class="cap" style="--cc: var(--c-rag)">
@@ -308,7 +314,7 @@ footer { color: var(--muted); font-size: 12px; margin: 28px 0 8px; }
       <tr><td>Agent framework</td><td>LangChain DeepAgents 0.3.6 · LangGraph 1.0 · langchain-openai</td><td>Agent graph, planning, virtual filesystem, subagents, interrupts</td></tr>
       <tr><td>Skills</td><td>Markdown SKILL.md (4 telco + 8 baseline)</td><td>Workflows the agent loads on demand</td></tr>
       <tr><td>Tools</td><td>LangChain @tool, auto-registered</td><td>7 telco tools, 3 approval-gated</td></tr>
-      <tr><td>MCP</td><td>mcp SDK (FastMCP) · langchain-mcp-adapters (stdio)</td><td>Simulated OSS/NMS: alarms, inventory, KPIs, topology</td></tr>
+      <tr><td>MCP</td><td>mcp SDK (FastMCP) · langchain-mcp-adapters (stdio)</td><td>telco_noc: simulated OSS/NMS (alarms, inventory, KPIs, topology) · field_context: live weather (Open-Meteo) and news (Google News, Tavily fallback)</td></tr>
       <tr><td>RAG</td><td>BM25 in pure Python</td><td>SOP, policy and field-guide retrieval with citations</td></tr>
       <tr><td>Human in the loop</td><td>DeepAgents interrupt_on · LangGraph Command(resume)</td><td>Approve / Reject before network or field actions</td></tr>
       <tr><td>Decision engine</td><td>Pure Python (no external solver)</td><td>Impact model, routing optimiser, priority scale, baseline comparison</td></tr>

@@ -11,6 +11,11 @@
     "T-KUALA",
     "T-TOBA"
   ],
+  "news_queries": [
+    "longsor Jalan Jamin Ginting Berastagi",
+    "pemadaman listrik PLN Medan",
+    "banjir Medan Deli Serdang"
+  ],
   "blocked_sites": [
     {
       "site_id": "SUM-SBL-001",

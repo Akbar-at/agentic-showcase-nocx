@@ -10,6 +10,11 @@
     "T-CHARLIE",
     "T-ECHO"
   ],
+  "news_queries": [
+    "pemadaman listrik PLN Jakarta Selatan",
+    "gangguan sinyal Jakarta",
+    "banjir Jakarta Selatan"
+  ],
   "blocked_sites": [],
   "alarms": [
     {

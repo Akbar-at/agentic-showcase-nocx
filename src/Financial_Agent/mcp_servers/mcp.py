@@ -20,4 +20,12 @@ MCP_SERVERS_CONFIG = {
         "args": [str(Path(__file__).parent / "servers" / "telco_noc_server.py")],
         "transport": "stdio",
     },
+    # STEVIA extension: live field context - Open-Meteo weather forecast and
+    # latest-news grounding (Google News, Tavily fallback).
+    # Tools are exposed as "field_context_<tool>".
+    "field_context": {
+        "command": os.sys.executable,
+        "args": [str(Path(__file__).parent / "servers" / "field_context_server.py")],
+        "transport": "stdio",
+    },
 }

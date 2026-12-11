@@ -215,6 +215,15 @@ def reset(incident_id: str) -> dict:
     return {"ok": True}
 
 
+@app.get("/api/context/{incident_id}")
+def field_context(incident_id: str) -> dict:
+    """Live weather forecast and latest news for an incident (same functions as the MCP server)."""
+    from Financial_Agent.telco import context
+
+    data.load_incident(incident_id)
+    return {"weather": context.incident_weather(incident_id), "news": context.incident_news(incident_id)}
+
+
 @app.get("/api/briefs/{incident_id}")
 def briefs(incident_id: str) -> dict:
     out = []

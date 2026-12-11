@@ -16,6 +16,14 @@ description: Triage the alarms of a network incident - correlate root causes (tr
    subscribers and IDR exposure at the current time of day.
 4. `telco_noc_get_site_info` for critical / VIP / enterprise attributes when needed.
 5. Use `search_noc_knowledge` for the SOP of each fault type present.
+6. **Field context (live, MCP `field_context`):**
+   - `field_context_get_incident_weather(incident_id)` - rain, storms and wind for the impacted
+     areas. High risk means slower travel, flooded access and microwave alignment issues
+     (GUIDE-FLD-004, SOP-TX-003); say which areas and when the peak is.
+   - `field_context_get_incident_news(incident_id)` - latest news (PLN outages, floods,
+     landslides, roadworks). Use it to confirm or explain root causes, e.g. a reported PLN
+     feeder trip or plant fire explains mains failures. Cite source and date. The lab incident is
+     simulated while weather and news are real, so present them as real-world context.
 
 ## Classify each alarm
 
@@ -32,4 +40,4 @@ description: Triage the alarms of a network incident - correlate root causes (tr
 
 A short situation summary: number of alarms vs real root causes, sites down now vs at risk
 (with battery time left), subscribers affected, critical sites involved, blocked sites, teams
-available. Then continue with the `incident-site-prioritization` skill if the user wants a plan.
+available, and field conditions (weather risk, relevant news with source and date). Then continue with the `incident-site-prioritization` skill if the user wants a plan.
