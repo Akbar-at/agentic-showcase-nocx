@@ -55,6 +55,8 @@
     "impact": 0.6,
     "efficiency": 0.4
   },
+  "baseline_access_per_km": 0.004,
+  "telemetry_cells_per_site": 3,
   "notes": [
     "All numbers are synthetic lab assumptions, not operator data.",
     "Revenue at risk = hourly traffic (GB) x revenue per GB x impact x (1 - neighbour coverage).",
@@ -63,7 +65,9 @@
     "Critical sites (hospital, airport, government) add a policy penalty per outage hour so they are never starved; it steers the plan but is not counted as money lost.",
     "Priority score = 60% business impact score + 40% field efficiency score (impact per hour of travel + repair), discounted for sites still running on battery.",
     "Travel time = straight-line distance x road factor / average regional speed (Jakarta 22 km/h, North Sumatra 38 km/h mixing Medan city and inter-city roads).",
-    "North Sumatra traffic per site is scaled to 55% of Jakarta levels."
+    "North Sumatra traffic per site is scaled to 55% of Jakarta levels.",
+    "Baseline MTTR = the site's average time to restore over the last 3 months under today's manual process (FIFO triage, phone dispatch); synthetic: by fault type and region, +0.4% per km from the nearest FME office. Counted from outage start; for mains failures, from battery depletion.",
+    "Revenue saved per site = (baseline MTTR - STEVIA MTTR) x revenue at risk per hour at outage start."
   ],
   "traffic_profiles": {
     "business": [

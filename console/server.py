@@ -215,6 +215,25 @@ def reset(incident_id: str) -> dict:
     return {"ok": True}
 
 
+@app.get("/api/monitor/{incident_id}")
+def live_monitor(incident_id: str) -> dict:
+    """Live telemetry, MTTR vs baseline and revenue saved for the Monitor step."""
+    from Financial_Agent.telco import monitor
+
+    return monitor.monitor(incident_id, get_plan(incident_id))
+
+
+@app.post("/api/compare/{incident_id}/decision")
+def compare_at_decision(incident_id: str) -> dict:
+    """Naive-strategy comparison frozen at dispatch time (falls back to a live comparison)."""
+    st = data.get_state(incident_id)
+    snap = st.get("comparison_at_dispatch")
+    if snap:
+        return {**snap, "frozen": True}
+    c = engine.compare_strategies(incident_id)
+    return {"at_min": st["clock_min"], "now_clock": c["now_clock"], "results": c["results"], "savings_vs": c["savings_vs"], "frozen": False}
+
+
 @app.get("/api/context/{incident_id}")
 def field_context(incident_id: str) -> dict:
     """Live weather forecast and latest news for an incident (same functions as the MCP server)."""
@@ -222,6 +241,22 @@ def field_context(incident_id: str) -> dict:
 
     data.load_incident(incident_id)
     return {"weather": context.incident_weather(incident_id), "news": context.incident_news(incident_id)}
+
+
+@app.post("/api/reset-all")
+def reset_all() -> dict:
+    """Reset every incident: state, plans, agent conversations and the briefs and work orders STEVIA wrote."""
+    for inc_id in data.list_incident_ids():
+        data.reset_state(inc_id)
+        AGENT.new_thread(inc_id)
+    AGENT.new_thread("general")
+    removed = 0
+    for folder in (data.STATE_DIR / "briefs", data.STATE_DIR / "dispatch"):
+        if folder.is_dir():
+            for f in folder.glob("*.md"):
+                f.unlink()
+                removed += 1
+    return {"ok": True, "incidents": data.list_incident_ids(), "documents_removed": removed}
 
 
 @app.get("/api/briefs/{incident_id}")

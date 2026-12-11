@@ -146,6 +146,38 @@ def get_incident_status(incident_id: str) -> str:
 
 
 @tool
+def get_restoration_scorecard(incident_id: str) -> str:
+    """Live restoration scorecard: per fault, baseline MTTR (the site's 3-month average under today's manual process) vs STEVIA resolution time (actual or ETA), revenue per hour, and revenue saved; plus revenue lost so far and revenue at risk now.
+
+    Args:
+        incident_id: Incident id.
+    """
+    from Financial_Agent.telco import monitor as _monitor
+
+    try:
+        m = _monitor.monitor(incident_id, data.load_latest_plan(incident_id))
+    except Exception as exc:  # noqa: BLE001
+        return f"Error: {exc}"
+    t = m["totals"]
+    lines = [
+        f"Scorecard {incident_id} at {m['clock']} ({'dispatched' if m['dispatched'] else 'not dispatched yet'}): "
+        f"{t['restored']}/{t['tasks']} faults restored, {t['sites_on']}/{t['sites_impacted']} sites on air, "
+        f"traffic {t['traffic_now_gb_h']}/{t['traffic_normal_gb_h']} GB/h.",
+        f"Revenue at risk now IDR {_m(t['revenue_at_risk_idr_h'])}/h; lost so far IDR {_m(t['revenue_lost_so_far_idr'])}.",
+        f"Baseline (MTTR x revenue/h) IDR {_m(t['baseline_revenue_idr'])} vs STEVIA IDR {_m(t['stevia_revenue_idr'])}: "
+        f"saving IDR {_m(t['saving_projected_idr'])} projected, IDR {_m(t['saving_realized_idr'])} realized. "
+        f"Avg MTTR {t['avg_stevia_mttr_h']} h vs baseline {t['avg_baseline_mttr_h']} h; {t['faster_count']} faster, {t['slower_count']} slower.",
+        "",
+        "| Site | Fault | State | Baseline MTTR h | STEVIA MTTR h | Revenue/h | Saving |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for r in m["tasks"]:
+        lines.append(f"| {r['site_id']} {r['site_name']} | {r['fault']} | {r['state']} | {r['baseline_mttr_h']} | "
+                     f"{r['stevia_mttr_h']}{' (ETA)' if r['projected'] else ''} | {_m(r['revenue_idr_h'])} | {_m(r['saving_idr'])} |")
+    return "\n".join(lines)
+
+
+@tool
 def remote_reset_site(incident_id: str, site_id: str) -> str:
     """Execute a remote BBU reset from the NOC on a site with a remotely fixable alarm (BBU_HANG). State-changing: requires approval.
 
@@ -167,7 +199,8 @@ def dispatch_field_teams(incident_id: str) -> str:
         res = operations.commit_dispatch(incident_id)
     except Exception as exc:  # noqa: BLE001
         return f"Dispatch failed: {exc}"
-    lines = [f"Dispatched {res['work_orders']} work orders (plan {res['plan_id']}):"]
+    lines = [f"Dispatched {res['work_orders']} work orders (plan {res['plan_id']})"
+             + (f"; remote resets executed: {', '.join(res['remote_resets'])}" if res.get("remote_resets") else "") + ":"]
     teams = data.load_teams()
     for tid, stops in res["teams"].items():
         lines.append(f"- {teams[tid]['name']}: " + " -> ".join(stops))

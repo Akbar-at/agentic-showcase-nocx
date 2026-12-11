@@ -587,6 +587,7 @@ from Financial_Agent.telco.agent_tools import (  # noqa: E402,F401
     compare_dispatch_strategies,
     search_noc_knowledge,
     get_incident_status,
+    get_restoration_scorecard,
     remote_reset_site,
     dispatch_field_teams,
     mark_site_restored,

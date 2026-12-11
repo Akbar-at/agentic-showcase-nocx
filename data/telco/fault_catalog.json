@@ -1,5 +1,9 @@
 {
   "FIBER_CUT": {
+    "baseline_mttr_h": {
+      "JKT": 10.0,
+      "SUM": 14.0
+    },
     "domain": "transmission",
     "repair_h": 3.0,
     "impact": 1.0,
@@ -9,6 +13,10 @@
     "note": "If the site is a transmission hub, every downstream site is isolated until the fiber is spliced."
   },
   "MW_LINK_DOWN": {
+    "baseline_mttr_h": {
+      "JKT": 7.0,
+      "SUM": 10.0
+    },
     "domain": "transmission",
     "repair_h": 1.5,
     "impact": 1.0,
@@ -18,6 +26,10 @@
     "note": "Usually antenna misalignment or ODU failure after wind/rain."
   },
   "MAINS_FAILURE": {
+    "baseline_mttr_h": {
+      "JKT": 4.0,
+      "SUM": 5.5
+    },
     "domain": "power",
     "repair_h": 0.75,
     "impact": 1.0,
@@ -28,6 +40,10 @@
     "battery_backed": true
   },
   "POWER_SITE_DOWN": {
+    "baseline_mttr_h": {
+      "JKT": 6.5,
+      "SUM": 9.0
+    },
     "domain": "power",
     "repair_h": 1.0,
     "impact": 1.0,
@@ -37,6 +53,10 @@
     "note": "Mobile genset deployment required."
   },
   "RRU_FAULT": {
+    "baseline_mttr_h": {
+      "JKT": 8.0,
+      "SUM": 11.0
+    },
     "domain": "ran",
     "repair_h": 1.5,
     "impact": 0.33,
@@ -46,6 +66,10 @@
     "note": "One of three sectors is off air; neighbours partly cover."
   },
   "BBU_HANG": {
+    "baseline_mttr_h": {
+      "JKT": 4.0,
+      "SUM": 5.0
+    },
     "domain": "ran",
     "repair_h": 1.0,
     "impact": 1.0,
@@ -56,6 +80,10 @@
     "note": "Try a remote reset from the NOC first; dispatch only if the reset fails."
   },
   "VSWR_DEGRADED": {
+    "baseline_mttr_h": {
+      "JKT": 9.0,
+      "SUM": 12.0
+    },
     "domain": "ran",
     "repair_h": 1.25,
     "impact": 0.4,
@@ -65,6 +93,10 @@
     "note": "Feeder/connector water ingress; capacity degraded, not fully down."
   },
   "SITE_ISOLATED": {
+    "baseline_mttr_h": {
+      "JKT": 10.0,
+      "SUM": 14.0
+    },
     "domain": "symptom",
     "repair_h": 0.0,
     "impact": 1.0,

@@ -146,6 +146,21 @@ def get_hub_topology(site_id: str) -> str:
     })
 
 
+@mcp.tool()
+def get_site_telemetry(incident_id: str) -> str:
+    """Live telemetry for every site impacted by an incident: status (on / on battery / degraded / off / isolated / restored), traffic now vs normal (GB/h) and cells on air.
+
+    Args:
+        incident_id: Incident id, e.g. INC-JKT-001.
+    """
+    from Financial_Agent.telco import monitor
+
+    m = monitor.monitor(incident_id, data.load_latest_plan(incident_id))
+    return _j({"incident_id": incident_id, "clock_now": m["clock"], "totals": {k: m["totals"][k] for k in
+              ("sites_impacted", "sites_on", "traffic_now_gb_h", "traffic_normal_gb_h")},
+               "sites": m["telemetry"], "note": m["note"]})
+
+
 @mcp.resource("noc://network-summary")
 def network_summary() -> str:
     """Summary of the synthetic network (Jakarta and North Sumatra): sites, hubs, critical sites, depots and teams."""

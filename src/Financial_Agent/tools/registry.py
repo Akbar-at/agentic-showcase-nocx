@@ -80,6 +80,7 @@ TOOL_INTERRUPT_CONFIG = {
     "compare_dispatch_strategies": False,
     "search_noc_knowledge": False,
     "get_incident_status": False,
+    "get_restoration_scorecard": False,
     # ... while actions on the live network / field teams need human approval.
     "remote_reset_site": {"allowed_decisions": ["approve", "reject"]},
     "dispatch_field_teams": {"allowed_decisions": ["approve", "reject"]},

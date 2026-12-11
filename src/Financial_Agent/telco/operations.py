@@ -10,7 +10,7 @@ from typing import Any
 from Financial_Agent.telco import data, engine
 
 
-def commit_dispatch(incident_id: str, plan: dict | None = None) -> dict[str, Any]:
+def commit_dispatch(incident_id: str, plan: dict | None = None, include_remote: bool = True) -> dict[str, Any]:
     """Commit a plan's field routes as the dispatched work orders."""
     plan = plan or data.load_latest_plan(incident_id)
     if not plan:
@@ -31,13 +31,31 @@ def commit_dispatch(incident_id: str, plan: dict | None = None) -> dict[str, Any
         })
     for v in stops.values():
         v.sort(key=lambda x: x["depart_h"])
+    # Approving the plan also approves its remote resets (no truck roll).
+    remote_done = []
+    if include_remote:
+        for r in plan["tasks"]:
+            if r["action"] == "REMOTE_RESET":
+                res = remote_reset(incident_id, r["site_id"])
+                if res.get("ok"):
+                    remote_done.append(r["site_id"])
+        state = data.get_state(incident_id)
+    # Freeze the naive-strategy comparison at decision time, so the outcome
+    # still shows the value of the decision after the incident has progressed.
+    if not state.get("comparison_at_dispatch"):
+        try:
+            c = engine.compare_strategies(incident_id)
+            state["comparison_at_dispatch"] = {"at_min": state["clock_min"], "now_clock": c["now_clock"],
+                                               "results": c["results"], "savings_vs": c["savings_vs"]}
+        except Exception:  # noqa: BLE001
+            pass
     state["dispatch"] = {"plan_id": plan["plan_id"], "dispatched_at_min": state["clock_min"], "stops": stops}
     n = sum(len(v) for v in stops.values())
     data.log_event(state, "dispatch", f"Dispatched {n} work orders to {len(stops)} teams (plan {plan['plan_id']})")
     data.save_state(state)
     plan["dispatched"] = True
     data.save_plan(plan)
-    return {"plan_id": plan["plan_id"], "work_orders": n, "teams": {
+    return {"plan_id": plan["plan_id"], "work_orders": n, "remote_resets": remote_done, "teams": {
         tid: [f"{s['site_id']} ({s['priority']}, arrive {data.clock_str(data.load_incident(incident_id), s['arrival_h'])})"
               for s in v] for tid, v in stops.items()}}
 

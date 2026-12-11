@@ -234,6 +234,7 @@ h3.sec.first { margin-top: 4px; }
         <dt>get_site_info</dt><dd>Site inventory: traffic, subscribers, enterprise, critical</dd>
         <dt>get_site_kpis</dt><dd>Traffic and IDR exposure at the current hour</dd>
         <dt>get_hub_topology</dt><dd>Hub and the downstream sites it feeds</dd>
+        <dt>get_site_telemetry</dt><dd>Live status, traffic and cells on air per impacted site</dd>
         <dt class="srv">field_context</dt><dd class="srv">Live: Open-Meteo weather, Google News (Tavily fallback)</dd>
         <dt>get_incident_weather</dt><dd>Rain, storm and wind risk for the impacted areas</dd>
         <dt>get_weather_forecast</dt><dd>Hourly forecast for any coordinate</dd>
@@ -248,6 +249,7 @@ h3.sec.first { margin-top: 4px; }
         <dt>compare_dispatch_strategies</dt><dd>Bottom line vs FIFO, nearest-first, traffic-only</dd>
         <dt>search_noc_knowledge</dt><dd>RAG lookup in SOPs and policies</dd>
         <dt>get_incident_status</dt><dd>Clock, restored sites, dispatch, events</dd>
+        <dt>get_restoration_scorecard</dt><dd>Baseline MTTR vs resolution time, revenue protected per site</dd>
         <dt class="gate">remote_reset_site</dt><dd>Remote BBU reset from the NOC</dd>
         <dt class="gate">dispatch_field_teams</dt><dd>Send the plan to FME teams as work orders</dd>
         <dt class="gate">mark_site_restored</dt><dd>Confirm a fix, then re-plan</dd>

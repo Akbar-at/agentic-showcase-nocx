@@ -207,3 +207,27 @@ def test_field_context_server_tools_registered():
     assert names == {"get_incident_weather", "get_weather_forecast", "get_incident_news", "search_latest_news"}
     for inc in INCIDENTS:
         assert data.load_incident(inc).get("news_queries")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("inc_id", INCIDENTS)
+def test_monitor_saves_revenue_vs_baseline_when_all_restored(inc_id):
+    from Financial_Agent.telco import monitor
+    engine.plan_incident(inc_id)
+    res = operations.commit_dispatch(inc_id)
+    first = monitor.monitor(inc_id)
+    assert first["totals"]["saving_projected_idr"] > 0
+    assert first["telemetry"] and {"status", "traffic_gb_h", "normal_gb_h"} <= set(first["telemetry"][0])
+    for _ in range(60):
+        operations.advance_clock(inc_id, 15)
+        engine.plan_incident(inc_id)
+        m = monitor.monitor(inc_id)
+        if all(r["state"] in ("restored", "blocked") for r in m["tasks"]):
+            break
+    t = m["totals"]
+    assert all(r["state"] in ("restored", "blocked") for r in m["tasks"]), "incident runs to completion"
+    assert t["saving_realized_idr"] > 0, "STEVIA beats baseline MTTR once every site is restored"
+    assert t["avg_stevia_mttr_h"] < t["avg_baseline_mttr_h"]
+    snap = data.get_state(inc_id)["comparison_at_dispatch"]
+    assert snap["savings_vs"]["fifo"]["impact_saved_idr"] > 0, "frozen comparison keeps the decision's value"
+    _ = res

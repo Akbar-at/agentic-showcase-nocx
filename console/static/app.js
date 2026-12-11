@@ -8,13 +8,14 @@ const S = {
   weights: { revenue: 1, churn: 1, sla: 1, critical_penalty_idr_h: 15000000 }, teamIds: null,
   filters: { prio: new Set(), teams: new Set(), layers: new Set(["healthy"]) },
   runId: null, es: null, fitted: false, context: null, contextFor: null,
+  monitor: null, decision: null, tele: {}, teleClock: null, live: null, monTab: "mttr",
 };
 const STEPS = [
   { n: 1, title: "Alarm", sub: "Notification in" },
   { n: 2, title: "Ticket", sub: "Impact & root cause" },
   { n: 3, title: "Prioritize", sub: "P1–P4 fix list" },
   { n: 4, title: "Dispatch", sub: "FME teams & routes" },
-  { n: 5, title: "Monitor", sub: "Live re-plan" },
+  { n: 5, title: "Monitor", sub: "Telemetry & revenue" },
   { n: 6, title: "Outcome", sub: "Value protected" },
 ];
 const PCOL = { P1: "#e5484d", P2: "#f08c2e", P3: "#e8b923", P4: "#3b82f6" };
@@ -242,7 +243,9 @@ async function goStep(n) {
   S.step = Math.max(1, Math.min(6, n));
   S.selected = null; S.fitted = false;
   if (S.step >= 2 && !S.streamed) { S.streamed = true; S.shownAlarms = S.view.alarms.length; }
-  if (S.step === 6 && !S.compare) S.compare = await post(`/api/compare/${S.inc}`, { weights: S.weights, team_ids: S.teamIds });
+  if (S.step !== 5) stopLive();
+  if (S.step === 5 || S.step === 6) await loadMonitor();
+  if (S.step === 6) S.decision = await post(`/api/compare/${S.inc}/decision`);
   renderStepper(); drawMap(); renderStep(true);
 }
 
@@ -436,68 +439,176 @@ function stepDispatch() {
       <button class="btn accent" id="btnDispatch">${disp ? "Re-dispatch plan" : "Approve & dispatch"}</button></div></div>`;
 }
 
-/* Step 5: monitor */
-function stepMonitor() {
-  const v = S.view, p = S.plan, st = v.status;
-  const restored = Object.keys(v.restored_sites || {});
-  const total = restored.length + new Set(p.tasks.flatMap((t) => t.affected_sites)).size;
-  const pct = total ? Math.round((100 * restored.length) / total) : 0;
-  const inProg = p.tasks.filter((t) => t.action === "IN_PROGRESS");
-  const next = Object.values(p.routes).map((r) => r.stops.find((s) => s.sequence >= 1)).filter(Boolean);
-  return head("Step 5 · Monitor", "Live incident", "Advance time, inject a new alarm, confirm fixes — STEVIA re-plans and keeps teams on their current job.") +
-    `<div class="card"><div class="row-between"><b>Restoration progress</b><span>${restored.length} / ${total} sites</span></div>
-      <div class="progress"><span style="width:${pct}%"></span></div>
-      <div class="controls-row"><button class="btn small" id="btnAdvance">+30 min</button>
-        <button class="btn small" id="btnInject" ${st.scripted_alarms_pending ? "" : "disabled"}>New alarm${st.scripted_alarms_pending ? ` (${st.scripted_alarms_pending})` : ""}</button>
-        <button class="btn small" id="btnReplan">Re-plan</button><button class="btn ghost small" id="btnReset">Reset incident</button></div>
-      ${v.dispatch ? "" : '<div class="sub" style="margin-top:8px">Tip: dispatch the plan in step 4 first so teams start moving when time advances.</div>'}</div>
-    <h4>Work in progress</h4>
-    <table><thead><tr><th>Site</th><th>Team</th><th>Status</th><th>Restore</th><th></th></tr></thead><tbody>
-      ${inProg.map((t) => row5(t, '<span class="status prog">On site</span>')).join("")}
-      ${next.map((s) => { const t = p.tasks.find((x) => x.site_id === s.site_id && x.action === "DISPATCH"); return t ? row5(t, '<span class="status next">Next</span>') : ""; }).join("")}
-      ${restored.map((sid) => `<tr><td>${esc(S.sitesById[sid].name)}</td><td class="sub">–</td><td><span class="status ok">Restored</span></td><td class="sub">T+${v.restored_sites[sid]} min</td><td></td></tr>`).join("")}
-    </tbody></table>
-    <h4>Event log</h4><ul class="events">${(v.events || []).slice().reverse().slice(0, 8).map((e) => `<li><span class="t">T+${e.at_min} min</span><span>${esc(e.text)}</span></li>`).join("") || '<li class="muted">No events yet.</li>'}</ul>`;
+/* Step 5: monitor (live dashboard) */
+const STATUS = { off: ["Off air", "var(--p1)"], isolated: ["Isolated", "var(--p1)"], degraded: ["Degraded", "var(--p2)"],
+  battery: ["On battery", "var(--p3)"], restored: ["Restored", "var(--good)"], on: ["On air", "var(--good)"] };
+function spark(vals, w = 64, h = 18) {
+  if (!vals || vals.length < 2) return `<svg width="${w}" height="${h}"></svg>`;
+  const max = Math.max(...vals, 1);
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1)) * w},${h - 2 - (v / max) * (h - 4)}`).join(" ");
+  return `<svg width="${w}" height="${h}" class="spark"><polyline points="${pts}" fill="none" stroke="var(--violet)" stroke-width="1.5"/></svg>`;
 }
-function row5(t, status) {
-  return `<tr><td><span class="pri ${t.priority}">${t.priority}</span> ${esc(t.site_name)}${S.newSites.has(t.site_id) ? '<span class="flag crit">New</span>' : ""}</td>
-    <td>${esc(t.team_name || "–")}</td><td>${status}</td><td>${esc(t.eta_restore || "–")}</td>
-    <td><button class="btn small ghost" data-restore="${esc(t.site_id)}">Restored</button></td></tr>`;
+function revenueChart(sr) {
+  const W = 560, H = 150, P = { l: 44, r: 10, t: 10, b: 22 };
+  const n = sr.hours.length, maxH = sr.hours[n - 1] || 1;
+  const maxV = Math.max(...sr.baseline, ...sr.stevia, 1);
+  const x = (h) => P.l + (h / maxH) * (W - P.l - P.r), y = (v) => H - P.b - (v / maxV) * (H - P.t - P.b);
+  const line = (arr, from, to) => arr.map((v, i) => [sr.hours[i], v]).filter(([h]) => h >= from && h <= to).map(([h, v]) => `${x(h).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const ticks = [0, 0.5, 1].map((f) => `<text x="${P.l - 6}" y="${y(maxV * f) + 4}" text-anchor="end" class="ax">${fmtM(maxV * f)}</text>
+    <line x1="${P.l}" x2="${W - P.r}" y1="${y(maxV * f)}" y2="${y(maxV * f)}" class="grid"/>`).join("");
+  const xt = [0, 0.5, 1].map((f) => { const i = Math.round((n - 1) * f); return `<text x="${x(sr.hours[i])}" y="${H - 6}" text-anchor="middle" class="ax">${esc(sr.clock[i])}</text>`; }).join("");
+  const now = sr.now_h;
+  return `<svg viewBox="0 0 ${W} ${H}" class="revchart" role="img" aria-label="Cumulative revenue lost, STEVIA vs baseline MTTR">
+    ${ticks}${xt}
+    <polyline points="${line(sr.baseline, 0, maxH)}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/>
+    <polyline points="${line(sr.stevia, 0, now)}" fill="none" stroke="var(--magenta)" stroke-width="2.5"/>
+    <polyline points="${line(sr.stevia, now, maxH)}" fill="none" stroke="var(--magenta)" stroke-width="2" stroke-dasharray="2 3" opacity=".7"/>
+    <line x1="${x(now)}" x2="${x(now)}" y1="${P.t}" y2="${H - P.b}" stroke="var(--violet)" stroke-width="1"/>
+    <text x="${x(now) + 4}" y="${P.t + 10}" class="ax">now</text></svg>
+    <div class="chart-key"><span><i style="background:var(--magenta)"></i>STEVIA (solid = actual, dotted = plan)</span><span><i class="dash"></i>Baseline MTTR (today's process)</span></div>`;
+}
+function stepMonitor() {
+  const v = S.view, st = v.status, m = S.monitor;
+  const controls = `<div class="card"><div class="row-between"><b>Simulation clock ${esc(st.clock_now)}</b>
+      <span class="sub">${v.dispatch ? "Plan dispatched" : "Not dispatched yet"}</span></div>
+    <div class="controls-row"><button class="btn ${S.live ? "" : "accent"} small" id="btnLive">${S.live ? "Pause live" : "Play live"}</button>
+      <button class="btn small" id="btnAdvance">+30 min</button>
+      <button class="btn small" id="btnInject" ${st.scripted_alarms_pending ? "" : "disabled"}>New alarm${st.scripted_alarms_pending ? ` (${st.scripted_alarms_pending})` : ""}</button>
+      <button class="btn small" id="btnReplan">Re-plan</button><button class="btn ghost small" id="btnReset">Reset incident</button></div>
+    ${!v.dispatch ? '<div class="sub" style="margin-top:6px">Play live and +30 min dispatch the current plan first; new tasks are re-dispatched automatically while the clock runs.</div>' : ""}</div>`;
+  if (!m) return head("Step 5 · Monitor", "Live restoration monitor", "Telemetry, revenue and MTTR against the baseline, updating as the clock runs.") + controls + '<div class="card muted">Loading live data…</div>';
+  const t = m.totals;
+  const redispatch = t.undispatched ? `<div class="approve-box"><b>${t.undispatched} new task(s) not dispatched yet</b>
+      <div class="row-between"><span class="small">The plan changed after a new alarm. Approve to send updated work orders.</span>
+      <button class="btn accent small" id="btnDispatch">Approve re-dispatch</button></div></div>` : "";
+  const kpis = `<div class="bignums mon">
+      <div class="bn"><div class="l">Revenue at risk now</div><div class="v">IDR ${fmtM(t.revenue_at_risk_idr_h)}</div><div class="s">per hour · lost so far ${fmtM(t.revenue_lost_so_far_idr)}</div></div>
+      <div class="bn hl"><div class="l">Saved vs baseline MTTR</div><div class="v good">IDR ${fmtM(t.saving_realized_idr)}</div><div class="s">realized · ${fmtM(t.saving_projected_idr)} projected at finish</div></div>
+      <div class="bn"><div class="l">Sites on air</div><div class="v">${t.sites_on} / ${t.sites_impacted}</div><div class="s">traffic ${fmtTB(t.traffic_now_gb_h)}/h of ${fmtTB(t.traffic_normal_gb_h)}/h</div></div>
+      <div class="bn"><div class="l">Avg MTTR</div><div class="v">${t.avg_stevia_mttr_h} h</div><div class="s">vs baseline ${t.avg_baseline_mttr_h} h · ${t.faster_count} faster, ${t.slower_count} slower</div></div></div>`;
+  const tabs = `<div class="segmented mon-tabs"><button class="btn ${S.monTab === "mttr" ? "on" : ""}" data-montab="mttr">Work &amp; revenue protected</button>
+      <button class="btn ${S.monTab === "telemetry" ? "on" : ""}" data-montab="telemetry">Site telemetry</button></div>`;
+  const tele = `<table class="mon-table"><thead><tr><th>Site</th><th>Status</th><th class="num">Traffic now</th><th>Trend</th><th class="num">Cells</th></tr></thead><tbody>${m.telemetry.map((x) => {
+      const [label, col] = STATUS[x.status];
+      const pct = x.normal_gb_h ? Math.min(100, Math.round((100 * x.traffic_gb_h) / x.normal_gb_h)) : 0;
+      return `<tr><td>${esc(x.site_name)}<div class="sub">${esc(x.note || x.site_id)}${x.team_on_site ? " · team on site" : ""}</div></td>
+        <td><span class="stat" style="--c:${col}"><i></i>${label}</span></td>
+        <td class="num">${x.traffic_gb_h} GB/h<div class="tbar"><span style="width:${pct}%"></span></div><div class="sub">normal ${x.normal_gb_h}</div></td>
+        <td>${spark(S.tele[x.site_id])}</td><td class="num">${x.cells_on}/${x.cells}</td></tr>`; }).join("")}</tbody></table>`;
+  const nextIds = new Set(Object.values(S.plan.routes).map((r) => r.stops.find((x) => x.sequence >= 1)).filter(Boolean).map((x) => x.site_id));
+  const statusOf = (r) => {
+    if (r.state === "restored") return ["Restored", "var(--good)"];
+    if (r.state === "in_progress") return ["On site", "var(--p2)"];
+    if (r.state === "blocked") return ["Blocked", "var(--p1)"];
+    if (r.state === "unplanned") return ["No team", "var(--p1)"];
+    if (!r.dispatched) return ["Not dispatched", "var(--muted)"];
+    return nextIds.has(r.site_id) ? ["En route", "var(--violet)"] : ["Queued", "var(--muted)"];
+  };
+  const tip = "Average time to restore this site over the last 3 months under today's process (manual triage and dispatch), counted from outage start. Synthetic baseline for the lab.";
+  const mttr = `<table class="mon-table work"><thead><tr><th>Site</th><th>Team</th><th>Status</th>
+      <th class="num"><span class="tip" title="${esc(tip)}" tabindex="0">Baseline MTTR <i>?</i></span></th>
+      <th class="num">Revenue/h</th><th class="num">Resolution time</th><th class="num">Revenue protected</th></tr></thead><tbody>${m.tasks.map((r) => {
+      const [label, col] = statusOf(r);
+      const confirm = ["in_progress", "planned"].includes(r.state) && r.dispatched ? `<button class="link" data-restore="${esc(r.site_id)}">Confirm fix</button>` : "";
+      return `<tr><td>${r.priority ? `<span class="pri ${r.priority}">${r.priority}</span> ` : ""}${esc(r.site_name)}${r.affected_sites.length > 1 ? `<span class="flag">+${r.affected_sites.length - 1}</span>` : ""}
+          <div class="sub">${esc(FAULT[r.fault] || r.fault)}</div></td>
+        <td>${esc(r.team_name || (r.fault === "BBU_HANG" ? "NOC (remote)" : "–"))}</td>
+        <td><span class="stat" style="--c:${col}"><i></i>${label}</span>${confirm ? `<div>${confirm}</div>` : ""}</td>
+        <td class="num" title="${esc(tip)}">${r.baseline_mttr_h} h</td>
+        <td class="num">IDR ${fmtM(r.revenue_idr_h)}</td>
+        <td class="num"><b class="${r.faster ? "fast" : r.slower ? "slow" : ""}">${r.state === "blocked" ? "–" : `${r.stevia_mttr_h} h`}</b>
+          <div class="sub">${r.state === "restored" ? `restored ${esc(r.restore_at)}` : r.state === "blocked" ? "access blocked" : `ETA ${esc(r.restore_at || "–")}`}</div></td>
+        <td class="num"><b class="${r.saving_idr > 0 ? "fast" : r.saving_idr < 0 ? "slow" : ""}">${r.saving_idr > 0 ? "+" : ""}IDR ${fmtM(r.saving_idr)}</b>
+          <div class="sub">${r.projected ? "projected" : r.state === "restored" ? "realized" : ""}</div></td></tr>`; }).join("")}
+      <tr class="tot"><td colspan="3">Total · ${t.restored} of ${t.tasks} restored</td><td class="num">${t.avg_baseline_mttr_h} h avg</td><td></td>
+        <td class="num">${t.avg_stevia_mttr_h} h avg</td><td class="num"><b class="fast">+IDR ${fmtM(t.saving_projected_idr)}</b><div class="sub">realized ${fmtM(t.saving_realized_idr)}</div></td></tr></tbody></table>
+      <p class="sub">Revenue protected = (baseline MTTR − resolution time) × revenue per hour. Resolution time is actual once restored, otherwise the planned ETA.</p>`;
+  return head("Step 5 · Monitor", "Live restoration monitor", "Telemetry, revenue and MTTR against the baseline, updating as the clock runs.") + controls + redispatch + kpis +
+    `<div class="card chart-card"><div class="row-between"><b>Revenue lost over time</b><span class="sub">cumulative, IDR</span></div>${revenueChart(m.series)}</div>` +
+    tabs + (S.monTab === "telemetry" ? tele : mttr) +
+    `<details class="tune"><summary>Event log</summary><ul class="events">${(v.events || []).slice().reverse().slice(0, 12).map((e) => `<li><span class="t">T+${e.at_min} min</span><span>${esc(e.text)}</span></li>`).join("") || '<li class="muted">No events yet.</li>'}</ul></details>`;
+}
+async function loadMonitor() {
+  S.monitor = await api(`/api/monitor/${S.inc}`);
+  if (S.teleClock !== S.monitor.clock_min) {
+    S.teleClock = S.monitor.clock_min;
+    for (const x of S.monitor.telemetry) (S.tele[x.site_id] = S.tele[x.site_id] || []).push(x.traffic_gb_h);
+    for (const k of Object.keys(S.tele)) if (S.tele[k].length > 24) S.tele[k] = S.tele[k].slice(-24);
+  }
+}
+// Time only moves with a dispatched plan: dispatch first, and re-dispatch
+// automatically when a new alarm changes the plan while the clock runs.
+async function ensureDispatched() {
+  if (!S.view.dispatch) {
+    const r = await post(`/api/incidents/${S.inc}/dispatch`);
+    toast("Plan dispatched", `${r.work_orders} work orders${r.remote_resets?.length ? ` and ${r.remote_resets.length} remote reset` : ""} sent before the clock runs`);
+    await refresh();
+  }
+}
+async function autoRedispatch() {
+  if (S.view.dispatch && S.monitor && S.monitor.totals.undispatched) {
+    const n = S.monitor.totals.undispatched;
+    await post(`/api/incidents/${S.inc}/dispatch`);
+    toast("Re-dispatched", `${n} new task(s) sent to FME teams (auto-approved while the clock runs)`);
+    await refresh();
+  }
+}
+function stopLive() { if (S.live) { clearInterval(S.live); S.live = null; } }
+async function liveTick() {
+  if (S.step !== 5) return stopLive();
+  try {
+    await ensureDispatched();
+    await post(`/api/incidents/${S.inc}/advance`, { minutes: 10 });
+    await refresh({ replan: true });
+    await autoRedispatch();
+    const t = S.monitor && S.monitor.totals;
+    if (t && t.restored >= t.tasks - S.monitor.tasks.filter((r) => r.state === "blocked").length) { stopLive(); toast("All sites restored", `Realized saving vs baseline MTTR: IDR ${fmtM(t.saving_realized_idr)}`); renderStep(false); }
+  } catch (e) { stopLive(); toast("Live update stopped", e.message); }
+}
+async function toggleLive() {
+  if (S.live) { stopLive(); return renderStep(false); }
+  await ensureDispatched();
+  S.live = setInterval(liveTick, 2500);
+  await refresh();
 }
 
 /* Step 6: outcome */
 function stepOutcome() {
-  const c = S.compare;
-  if (!c) return head("Step 6 · Outcome", "Value protected", "Loading…");
-  const o = c.results.optimized, tr = c.results.traffic_only, fi = c.results.fifo;
+  const c = S.decision, m = S.monitor;
+  if (!c || !m) return head("Step 6 · Outcome", "Value protected", "Loading…");
+  const o = c.results.optimized, tr = c.results.traffic_only, fi = c.results.fifo, t = m.totals;
   const crit = o.critical_outage_h > 0 || tr.critical_outage_h > 0;
-  return head("Step 6 · Outcome", "Value protected", "The same incident replayed with naive dispatch: what STEVIA's order is worth.") +
-    `<div class="outcome-big">
-      <div class="bn hl"><div class="l">Faster response</div>
-        <div class="v good">${crit ? `${o.critical_outage_h} h` : `${o.all_restored_by_h} h`}</div>
-        <div class="s">${crit ? `critical-site outage, vs ${tr.critical_outage_h} h with traffic-only dispatch` : `to restore all sites, vs ${tr.all_restored_by_h} h with traffic-only dispatch`}</div></div>
+  const allDone = t.restored >= t.tasks - m.tasks.filter((r) => r.state === "blocked").length;
+  return head("Step 6 · Outcome", "Value protected", "Two lenses: STEVIA against today's baseline MTTR, and STEVIA's decision against naive dispatch.") +
+    `<h4>Against baseline MTTR (today's manual process)</h4><div class="outcome-big">
+      <div class="bn hl"><div class="l">Revenue saved</div><div class="v good">IDR ${fmtM(allDone ? t.saving_realized_idr : t.saving_projected_idr)}</div>
+        <div class="s">${allDone ? "realized, all sites restored" : `projected at finish · ${fmtM(t.saving_realized_idr)} realized so far`} · baseline impact ${fmtM(t.baseline_revenue_idr)}</div></div>
+      <div class="bn"><div class="l">Faster restoration</div><div class="v good">${t.avg_stevia_mttr_h} h</div>
+        <div class="s">average MTTR vs ${t.avg_baseline_mttr_h} h baseline · ${t.faster_count} sites faster, ${t.slower_count} slower</div></div></div>
+    <h4>Against naive dispatch · decided at ${esc(c.now_clock)}${c.frozen ? " (frozen at dispatch)" : ""}</h4><div class="outcome-big">
       <div class="bn"><div class="l">Revenue protection</div><div class="v good">IDR ${fmtM(c.savings_vs.fifo.impact_saved_idr)}</div>
         <div class="s">less business impact than first-come-first-served (−${c.savings_vs.fifo.impact_saved_pct}%), IDR ${fmtM(c.savings_vs.traffic_only.impact_saved_idr)} vs traffic-only</div></div>
+      <div class="bn"><div class="l">Faster response</div><div class="v good">${crit ? `${o.critical_outage_h} h` : `${o.all_restored_by_h} h`}</div>
+        <div class="s">${crit ? `critical-site outage, vs ${tr.critical_outage_h} h with traffic-only dispatch` : `to restore all sites, vs ${tr.all_restored_by_h} h traffic-only`}</div></div>
       <div class="bn"><div class="l">Churn prevention</div><div class="v good">${fmtN(c.savings_vs.traffic_only.subscriber_hours_saved)}</div>
-        <div class="s">subscriber-hours of outage avoided vs traffic-only · churn exposure IDR ${fmtM(o.churn_exposure_idr)} vs ${fmtM(tr.churn_exposure_idr)}</div></div>
-      <div class="bn"><div class="l">Field efficiency</div><div class="v">${o.km_driven} km</div><div class="s">driven, vs ${tr.km_driven} km traffic-only and ${fi.km_driven} km FIFO</div></div>
-    </div>
-    <div style="margin-top:14px" class="row-between"><span class="sub">Computed at ${esc(c.now_clock)} · synthetic data</span>
-      <button class="btn accent small" data-ask="Write the bottom-line management report for this incident: revenue protected, churn prevented and faster response versus naive dispatch.">Ask STEVIA for the report</button></div>`;
+        <div class="s">subscriber-hours avoided vs traffic-only · ${o.km_driven} km driven vs ${tr.km_driven} km</div></div></div>
+    <div style="margin-top:14px" class="row-between"><span class="sub">Synthetic data · baseline MTTR is a historical-average assumption</span>
+      <button class="btn accent small" data-ask="Write the bottom-line management report for this incident: revenue protected, churn prevented and faster response versus naive dispatch and versus baseline MTTR.">Ask STEVIA for the report</button></div>`;
 }
 
 /* ================= Data ================= */
 async function refresh(opts = {}) {
   S.view = await api(`/api/incidents/${S.inc}`);
   S.plan = opts.replan ? await post(`/api/plan/${S.inc}`, { weights: S.weights, team_ids: S.teamIds }) : await api(`/api/plan/${S.inc}`);
-  S.compare = null;
-  if (S.step === 6) S.compare = await post(`/api/compare/${S.inc}`, { weights: S.weights, team_ids: S.teamIds });
+  if (S.step === 5 || S.step === 6) await loadMonitor();
+  if (S.step === 6) S.decision = await post(`/api/compare/${S.inc}/decision`);
   $("clock").textContent = S.view.status.clock_now;
   if (S.step === 1 && S.streamed) S.shownAlarms = S.view.alarms.length;
   renderStepper(); drawMap(); renderStep(false);
 }
 
 async function selectIncident(id) {
+  stopLive(); S.tele = {}; S.teleClock = null; S.monitor = null; S.decision = null;
   S.inc = id; S.step = 1; S.streamed = false; S.streaming = false; S.shownAlarms = 0; S.selected = null; S.fitted = false; S.teamIds = null;
   S.filters = { prio: new Set(), teams: new Set(), layers: new Set(["healthy"]) }; S.newSites = new Set();
   const m = incMeta();
@@ -608,6 +719,25 @@ async function init() {
   $("btnNext").addEventListener("click", () => (S.step < 6 ? goStep(S.step + 1) : selectIncident(S.inc)));
   $("legend").addEventListener("click", onLegendClick);
   $("btnAsk").addEventListener("click", () => openDrawer());
+  let resetArmed = null;
+  $("btnResetAll").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    if (!resetArmed) {
+      btn.textContent = "Click again to reset all"; btn.classList.add("danger");
+      resetArmed = setTimeout(() => { resetArmed = null; btn.textContent = "Reset all"; btn.classList.remove("danger"); }, 3500);
+      return;
+    }
+    clearTimeout(resetArmed); resetArmed = null;
+    btn.textContent = "Reset all"; btn.classList.remove("danger");
+    await busy(btn, async () => {
+      stopLive();
+      const r = await post("/api/reset-all");
+      S.contextFor = null;
+      $("briefs").innerHTML = "";
+      await selectIncident(S.inc);
+      toast("Everything reset", `${r.incidents.length} incidents back to the start${r.documents_removed ? `, ${r.documents_removed} generated document(s) cleared` : ""}`);
+    });
+  });
   $("btnCloseDrawer").addEventListener("click", () => { $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); });
   document.querySelectorAll(".dtab").forEach((t) => t.addEventListener("click", () => {
     document.querySelectorAll(".dtab").forEach((x) => x.classList.toggle("active", x === t));
@@ -633,22 +763,30 @@ async function init() {
     if (t.closest("[data-g]")) return onLegendClick(e);
     const row = t.closest("tr[data-task]"); if (row && S.step === 3) return selectTask(row.dataset.task);
     const ask = t.closest("[data-ask]"); if (ask) return openDrawer(ask.dataset.ask);
+    const mt = t.closest("[data-montab]"); if (mt) { S.monTab = mt.dataset.montab; return renderStep(false); }
     const rs = t.closest("[data-reset]");
     if (rs) return busy(rs, async () => { const r = await post(`/api/incidents/${S.inc}/remote-reset`, { site_id: rs.dataset.reset }); toast("Remote reset", r.message); await refresh(); });
     const rd = t.closest("[data-restore]");
     if (rd) return busy(rd, async () => { await post(`/api/incidents/${S.inc}/restore`, { site_id: rd.dataset.restore, note: "confirmed in console" }); toast("Site restored", `${rd.dataset.restore} confirmed — plan updated`); await refresh({ replan: true }); });
     switch (t.id) {
       case "btnStream": return streamAlarms();
+      case "btnLive": return busy(null, toggleLive);
       case "btnApplyTune": return busy(t, () => refresh({ replan: true }));
-      case "btnDispatch": return busy(t, async () => { const r = await post(`/api/incidents/${S.inc}/dispatch`); toast("Plan dispatched", `${r.work_orders} work orders sent to FME teams`); await refresh(); });
-      case "btnAdvance": return busy(t, async () => { const r = await post(`/api/incidents/${S.inc}/advance`, { minutes: 30 }); if (r.auto_restored?.length) toast("Field update", `Restored: ${r.auto_restored.join(", ")}`); await refresh({ replan: true }); });
+      case "btnDispatch": return busy(t, async () => { const r = await post(`/api/incidents/${S.inc}/dispatch`); toast("Plan dispatched", `${r.work_orders} work orders sent to FME teams${r.remote_resets?.length ? `, ${r.remote_resets.length} remote reset executed` : ""}`); await refresh({ replan: true }); });
+      case "btnAdvance": return busy(t, async () => {
+        await ensureDispatched();
+        const r = await post(`/api/incidents/${S.inc}/advance`, { minutes: 30 });
+        if (r.auto_restored?.length) toast("Field update", `Restored: ${r.auto_restored.join(", ")}`);
+        await refresh({ replan: true });
+        await autoRedispatch();
+      });
       case "btnInject": return busy(t, async () => {
         const r = await post(`/api/incidents/${S.inc}/inject`);
         if (r.ok) { r.injection.alarms.forEach((a) => S.newSites.add(a.site_id)); toast("New alarm", r.message); }
         await refresh({ replan: true });
       });
       case "btnReplan": return busy(t, () => refresh({ replan: true }));
-      case "btnReset": return busy(t, async () => { await post(`/api/incidents/${S.inc}/reset`); await selectIncident(S.inc); });
+      case "btnReset": return busy(t, async () => { stopLive(); await post(`/api/incidents/${S.inc}/reset`); await selectIncident(S.inc); });
     }
   });
 

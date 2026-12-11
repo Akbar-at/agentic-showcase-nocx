@@ -181,42 +181,50 @@ for _t in TEAMS:
 
 FAULT_CATALOG = {
     "FIBER_CUT": {
+        "baseline_mttr_h": {"JKT": 10.0, "SUM": 14.0},
         "domain": "transmission", "repair_h": 3.0, "impact": 1.0, "remote_fixable": False,
         "label": "Fiber cut (transport link LOS)", "sop": "SOP-TX-002",
         "note": "If the site is a transmission hub, every downstream site is isolated until the fiber is spliced.",
     },
     "MW_LINK_DOWN": {
+        "baseline_mttr_h": {"JKT": 7.0, "SUM": 10.0},
         "domain": "transmission", "repair_h": 1.5, "impact": 1.0, "remote_fixable": False,
         "label": "Microwave link down", "sop": "SOP-TX-003",
         "note": "Usually antenna misalignment or ODU failure after wind/rain.",
     },
     "MAINS_FAILURE": {
+        "baseline_mttr_h": {"JKT": 4.0, "SUM": 5.5},
         "domain": "power", "repair_h": 0.75, "impact": 1.0, "remote_fixable": False,
         "label": "Mains (PLN) power failure - running on battery", "sop": "SOP-PWR-001",
         "note": "Site stays up on battery; it goes down when the battery is depleted. A genset that arrives before depletion prevents the outage.",
         "battery_backed": True,
     },
     "POWER_SITE_DOWN": {
+        "baseline_mttr_h": {"JKT": 6.5, "SUM": 9.0},
         "domain": "power", "repair_h": 1.0, "impact": 1.0, "remote_fixable": False,
         "label": "Site down - battery depleted", "sop": "SOP-PWR-001",
         "note": "Mobile genset deployment required.",
     },
     "RRU_FAULT": {
+        "baseline_mttr_h": {"JKT": 8.0, "SUM": 11.0},
         "domain": "ran", "repair_h": 1.5, "impact": 0.33, "remote_fixable": False,
         "label": "RRU hardware fault (one sector down)", "sop": "SOP-RAN-004",
         "note": "One of three sectors is off air; neighbours partly cover.",
     },
     "BBU_HANG": {
+        "baseline_mttr_h": {"JKT": 4.0, "SUM": 5.0},
         "domain": "ran", "repair_h": 1.0, "impact": 1.0, "remote_fixable": True, "remote_h": 0.25,
         "label": "BBU software hang", "sop": "SOP-RAN-005",
         "note": "Try a remote reset from the NOC first; dispatch only if the reset fails.",
     },
     "VSWR_DEGRADED": {
+        "baseline_mttr_h": {"JKT": 9.0, "SUM": 12.0},
         "domain": "ran", "repair_h": 1.25, "impact": 0.4, "remote_fixable": False,
         "label": "High VSWR - degraded cell", "sop": "SOP-RAN-004",
         "note": "Feeder/connector water ingress; capacity degraded, not fully down.",
     },
     "SITE_ISOLATED": {
+        "baseline_mttr_h": {"JKT": 10.0, "SUM": 14.0},
         "domain": "symptom", "repair_h": 0.0, "impact": 1.0, "remote_fixable": False,
         "label": "Site isolated (S1/backhaul down) - symptom", "sop": "SOP-TX-002",
         "note": "Symptom alarm. Root cause is upstream (hub transmission). Fixing the hub restores this site.",
@@ -241,6 +249,8 @@ ASSUMPTIONS = {
     "default_weights": {"revenue": 1.0, "churn": 1.0, "sla": 1.0, "critical_penalty_idr_h": 15000000},
     "priority_bands": {"P1": 60, "P2": 35, "P3": 15},
     "priority_mix": {"impact": 0.6, "efficiency": 0.4},
+    "baseline_access_per_km": 0.004,
+    "telemetry_cells_per_site": 3,
     "notes": [
         "All numbers are synthetic lab assumptions, not operator data.",
         "Revenue at risk = hourly traffic (GB) x revenue per GB x impact x (1 - neighbour coverage).",
@@ -250,6 +260,8 @@ ASSUMPTIONS = {
         "Priority score = 60% business impact score + 40% field efficiency score (impact per hour of travel + repair), discounted for sites still running on battery.",
         "Travel time = straight-line distance x road factor / average regional speed (Jakarta 22 km/h, North Sumatra 38 km/h mixing Medan city and inter-city roads).",
         "North Sumatra traffic per site is scaled to 55% of Jakarta levels.",
+        "Baseline MTTR = the site's average time to restore over the last 3 months under today's manual process (FIFO triage, phone dispatch); synthetic: by fault type and region, +0.4% per km from the nearest FME office. Counted from outage start; for mains failures, from battery depletion.",
+        "Revenue saved per site = (baseline MTTR - STEVIA MTTR) x revenue at risk per hour at outage start.",
     ],
 }
 
