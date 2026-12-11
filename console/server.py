@@ -234,6 +234,54 @@ def compare_at_decision(incident_id: str) -> dict:
     return {"at_min": st["clock_min"], "now_clock": c["now_clock"], "results": c["results"], "savings_vs": c["savings_vs"], "frozen": False}
 
 
+@app.get("/api/road-leg")
+def road_leg(a: str, b: str) -> dict:
+    """Real road geometry between two "lat,lon" points, for drawing team routes.
+
+    Never blocks on the GraphHopper rate limit: may answer {"source": "pending",
+    "retry_after": s}; the map then keeps a straight line and asks again.
+    """
+    from Financial_Agent.telco import roads
+
+    try:
+        pa = tuple(float(x) for x in a.split(","))
+        pb = tuple(float(x) for x in b.split(","))
+    except ValueError:
+        raise HTTPException(400, "a and b must be 'lat,lon'")
+    if len(pa) != 2 or len(pb) != 2 or not all(-180 <= v <= 180 for v in pa + pb):
+        raise HTTPException(400, "a and b must be 'lat,lon'")
+    return roads.road_leg(pa, pb)
+
+
+@app.get("/api/weather/grid")
+def weather_grid(south: float, west: float, north: float, east: float, cols: int = 5, rows: int = 4) -> dict:
+    """Live forecast on a grid covering the visible map area (map weather layer).
+
+    Grid points snap to a fixed lattice so that small pans reuse cached forecasts.
+    """
+    import math
+
+    from Financial_Agent.telco import context
+
+    cols, rows = max(2, min(cols, 8)), max(2, min(rows, 6))
+    if not (-90 <= south < north <= 90 and -180 <= west < east <= 180):
+        raise HTTPException(400, "Invalid bounds")
+    span = max((east - west) / cols, (north - south) / rows)
+    # Nice lattice step (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2...) close to the cell size.
+    exp = 10 ** math.floor(math.log10(span))
+    step = next(m * exp for m in (1, 2, 5, 10) if m * exp >= span * 0.9)
+    lats = [round((i + 0.5) * step, 4) for i in range(math.floor(south / step), math.ceil(north / step))]
+    lons = [round((j + 0.5) * step, 4) for j in range(math.floor(west / step), math.ceil(east / step))]
+    points = [{"name": f"{la:.3f},{lo:.3f}", "lat": la, "lon": lo} for la in lats for lo in lons][:48]
+    try:
+        results = context.forecast_points(points, 12)
+    except Exception as exc:  # noqa: BLE001
+        return {"source": "Open-Meteo", "error": f"Weather service unavailable: {exc}", "points": []}
+    for r in results:
+        r.pop("hourly", None)
+    return {"source": "Open-Meteo (live forecast, now)", "step_deg": step, "points": results}
+
+
 @app.get("/api/context/{incident_id}")
 def field_context(incident_id: str) -> dict:
     """Live weather forecast and latest news for an incident (same functions as the MCP server)."""

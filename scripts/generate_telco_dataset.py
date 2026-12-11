@@ -149,9 +149,9 @@ SUMATRA_CLUSTERS = [
 ]
 
 REGIONS = {
-    "JKT": {"name": "Jakarta", "avg_speed_kmh": 22.0, "road_factor": 1.4, "center": [-6.215, 106.83], "zoom": 12,
+    "JKT": {"name": "Jakarta", "avg_speed_kmh": 22.0, "road_factor": 1.62, "center": [-6.215, 106.83], "zoom": 12,
             "traffic_scale": 1.0},
-    "SUM": {"name": "North Sumatra", "avg_speed_kmh": 38.0, "road_factor": 1.35, "center": [3.35, 98.8], "zoom": 9,
+    "SUM": {"name": "North Sumatra", "avg_speed_kmh": 38.0, "road_factor": 1.48, "center": [3.35, 98.8], "zoom": 9,
             "traffic_scale": 0.55},
 }
 
@@ -241,6 +241,7 @@ ASSUMPTIONS = {
     "churn_prob_per_outage_hour_base": 0.0001,
     "churn_prob_per_outage_hour_per_repeat": 0.00015,
     "sla_penalty_per_enterprise_per_hour_idr": 100000,
+    "potential_impact_horizon_h": 4,
     "road_factor": 1.4,
     "avg_speed_kmh": 22.0,
     "regions": REGIONS,
@@ -256,9 +257,11 @@ ASSUMPTIONS = {
         "Revenue at risk = hourly traffic (GB) x revenue per GB x impact x (1 - neighbour coverage).",
         "Churn exposure per outage hour = affected subscribers per segment (HVC/MVC/LVC) x churn probability x segment ARPU (IDR 150k / 55k / 22k per month) x lifetime months.",
         "SLA exposure per outage hour = enterprise customers x penalty per enterprise per hour.",
+        "Business impact per hour = revenue at risk + churn exposure + SLA exposure.",
+        "Potential impact = business impact accumulated over the next potential_impact_horizon_h hours (default 4) if nothing is fixed, following each site's hourly traffic profile; sites on battery only count from their depletion time.",
         "Critical sites (hospital, airport, government) add a policy penalty per outage hour so they are never starved; it steers the plan but is not counted as money lost.",
         "Priority score = 60% business impact score + 40% field efficiency score (impact per hour of travel + repair), discounted for sites still running on battery.",
-        "Travel time = straight-line distance x road factor / average regional speed (Jakarta 22 km/h, North Sumatra 38 km/h mixing Medan city and inter-city roads).",
+        "Travel time = road distance / average regional speed (Jakarta 22 km/h, North Sumatra 38 km/h mixing Medan city and inter-city roads). Road distance is the real driving route (GraphHopper on OpenStreetMap, data/telco/road_matrix.json) where fetched, otherwise straight-line distance x road factor (Jakarta 1.62, North Sumatra 1.48: median real/straight ratio of 132 GraphHopper legs, scripts/telco_route_geohash.py).",
         "North Sumatra traffic per site is scaled to 55% of Jakarta levels.",
         "Baseline MTTR = the site's average time to restore over the last 3 months under today's manual process (FIFO triage, phone dispatch); synthetic: by fault type and region, +0.4% per km from the nearest FME office. Counted from outage start; for mains failures, from battery depletion.",
         "Revenue saved per site = (baseline MTTR - STEVIA MTTR) x revenue at risk per hour at outage start.",

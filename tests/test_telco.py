@@ -231,3 +231,21 @@ def test_monitor_saves_revenue_vs_baseline_when_all_restored(inc_id):
     snap = data.get_state(inc_id)["comparison_at_dispatch"]
     assert snap["savings_vs"]["fifo"]["impact_saved_idr"] > 0, "frozen comparison keeps the decision's value"
     _ = res
+
+
+def test_potential_impact():
+    plan = engine.plan_incident("INC-JKT-001", persist=False)
+    s = plan["summary"]
+    pot = s["potential_impact_idr"]
+    assert pot["horizon_h"] == engine.potential_horizon_h()
+    assert pot["total"] == pot["revenue"] + pot["churn"] + pot["sla"]
+    assert pot["total"] == pot["from_down_now"] + pot["from_at_risk"]
+    # This incident has sites down now and sites still on battery inside the horizon.
+    assert pot["from_down_now"] > 0 and pot["from_at_risk"] > 0
+    assert s["at_risk_rate_idr_h"] > 0
+    for t in plan["tasks"]:
+        p = t["potential_impact_idr"]
+        assert p["total"] >= 0
+        # A battery site that outlasts the horizon has no potential impact yet.
+        if t["battery_remaining_h"] is not None and t["battery_remaining_h"] >= pot["horizon_h"]:
+            assert p["total"] == 0

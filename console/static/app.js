@@ -7,8 +7,15 @@ const S = {
   step: 1, streamed: false, streaming: false, shownAlarms: 0, selected: null, newSites: new Set(),
   weights: { revenue: 1, churn: 1, sla: 1, critical_penalty_idr_h: 15000000 }, teamIds: null,
   filters: { prio: new Set(), teams: new Set(), layers: new Set(["healthy"]) },
-  runId: null, es: null, fitted: false, context: null, contextFor: null,
+  runId: null, es: null, fitted: false, context: null, contextFor: null, bubble: "impact",
   monitor: null, decision: null, tele: {}, teleClock: null, live: null, monTab: "mttr",
+};
+/* Step 2 bubble metrics: bubble area is proportional to the value. */
+const BUBBLE = {
+  revenue: { label: "Revenue / h", color: "#1f9d74", val: (t) => t.impact_rate_idr_h.revenue, fmt: (v) => `IDR ${fmtM(v)}/h` },
+  impact: { label: "Business impact / h", color: "#c2479f", val: (t) => t.impact_rate_idr_h.total, fmt: (v) => `IDR ${fmtM(v)}/h` },
+  potential: { label: "Potential impact", color: "#e5484d", val: (t) => t.potential_impact_idr.total, fmt: (v) => `IDR ${fmtM(v)}` },
+  subs: { label: "Subscribers", color: "#7c5ce6", val: (t) => t.subscribers_affected, fmt: (v) => `${fmtN(v)} subs` },
 };
 const STEPS = [
   { n: 1, title: "Alarm", sub: "Notification in" },
@@ -29,6 +36,11 @@ const LAYERS = { fme: "FME offices", routes: "Routes", links: "Hub links", healt
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* Hub badge for site lists: a hub carries transmission for downstream sites, so its outage isolates them too. */
+const hubN = (t) => Math.max(0, (t.affected_sites || []).length - 1);
+const hubFlag = (t) => t.is_hub
+  ? `<span class="flag hub" title="Hub site — carries transmission for ${hubN(t)} downstream site(s); fixing it restores them too">◆ HUB${hubN(t) ? ` · +${hubN(t)} isolated` : ""}</span>` : "";
+const hubRow = (t) => (t.is_hub ? " hub-row" : "");
 const fmtM = (v) => (v == null ? "–" : `${(v / 1e6).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M`);
 const fmtN = (v) => (v == null ? "–" : Math.round(v).toLocaleString());
 const fmtTB = (gb) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
@@ -72,6 +84,50 @@ function initMap() {
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", opts).addTo(map);
   $("map").classList.add("light-tiles");
   for (const k of ["base", "links", "routes", "fme", "marks"]) L_[k] = L.layerGroup().addTo(map);
+  initWeatherLayer();
+}
+
+/* ---------- Live weather layer: follows the visible map area ---------- */
+const WX = { layer: null, on: true, timer: null, seq: 0, ctl: null };
+function initWeatherLayer() {
+  // Own pane under the markers so incident sites stay clickable; not cleared by drawMap().
+  map.createPane("wx"); map.getPane("wx").style.zIndex = 450;
+  WX.layer = L.layerGroup().addTo(map);
+  const Ctl = L.Control.extend({
+    onAdd() {
+      const d = L.DomUtil.create("div", "wx-ctl leaflet-bar");
+      d.innerHTML = `<button type="button" class="on" title="Live weather (Open-Meteo)">🌦️ Weather</button><span class="wx-status"></span>`;
+      L.DomEvent.disableClickPropagation(d);
+      d.querySelector("button").addEventListener("click", () => {
+        WX.on = !WX.on; d.querySelector("button").classList.toggle("on", WX.on);
+        if (WX.on) loadWeatherGrid(); else { WX.layer.clearLayers(); wxStatus(""); }
+      });
+      return d;
+    },
+  });
+  WX.ctl = new Ctl({ position: "topleft" }).addTo(map);
+  map.on("moveend", () => { clearTimeout(WX.timer); WX.timer = setTimeout(loadWeatherGrid, 500); });
+  loadWeatherGrid();
+}
+function wxStatus(t) { const s = document.querySelector(".wx-ctl .wx-status"); if (s) s.textContent = t; }
+async function loadWeatherGrid() {
+  if (!WX.on) return;
+  const b = map.getBounds(), seq = ++WX.seq;
+  const q = new URLSearchParams({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast(), cols: 5, rows: 4 });
+  wxStatus("loading…");
+  let r;
+  try { r = await api(`/api/weather/grid?${q}`); } catch (e) { r = { error: e.message, points: [] }; }
+  if (seq !== WX.seq || !WX.on) return; // a newer pan/zoom superseded this request
+  WX.layer.clearLayers();
+  if (r.error) { wxStatus("unavailable"); return; }
+  wxStatus("live");
+  for (const p of r.points) {
+    const html = `<div class="wx-pin" style="border-color:${RISKCOL[p.risk] || "#ccc"}">${wxIcons(p)}<b>${Math.round(p.now.temp_c)}°</b></div>`;
+    L.marker([p.lat, p.lon], { pane: "wx", interactive: true, keyboard: false,
+      icon: L.divIcon({ className: "wx-pin-wrap", html, iconSize: null }) })
+      .bindTooltip(`<b>${esc(p.now.condition)}</b>, ${p.now.temp_c}°C now<br>Next 12 h: ${esc(p.worst_condition || "–")} · peak ${p.peak_rain_mm_h} mm/h at ${esc(p.peak_rain_at)}<br>Rain chance ${p.max_rain_probability_pct}% · gust ${p.max_gust_kmh} km/h<br><span style="color:${RISKCOL[p.risk]}"><b>${esc(p.risk)} field risk</b></span>`, { direction: "top" })
+      .addTo(WX.layer);
+  }
 }
 
 function taskVisible(t) {
@@ -112,12 +168,17 @@ function drawMap() {
       bounds.push([s.lat, s.lon]);
     }
   } else if (S.step === 2) {
-    // Impacted sites sized by subscribers; hub isolation links.
-    for (const t of tasks) {
-      if (!S.filters.layers.has("links")) drawLinks(t, "#c2479f");
-      const r = 6 + Math.sqrt(t.subscribers_affected) / 12;
-      L.circleMarker([t.lat, t.lon], { radius: Math.min(r, 22), weight: 2, color: "#c2479f", fillColor: "#c2479f", fillOpacity: 0.22 })
-        .bindTooltip(`${esc(t.site_name)} · ${fmtN(t.subscribers_affected)} subscribers`).addTo(L_.marks);
+    // Impact bubbles: area = selected metric (revenue, business impact, potential, subscribers).
+    // Sites still on battery are dashed: impact that is coming, not yet happening.
+    const m = BUBBLE[S.bubble];
+    const vmax = Math.max(1, ...tasks.map(m.val));
+    for (const t of [...tasks].sort((a, b) => m.val(b) - m.val(a))) {
+      if (!S.filters.layers.has("links")) drawLinks(t, m.color);
+      const v = m.val(t), atRisk = !t.down_now;
+      const r = 5 + 23 * Math.sqrt(Math.max(v, 0) / vmax);
+      L.circleMarker([t.lat, t.lon], { radius: r, weight: 2, color: m.color, fillColor: m.color,
+        fillOpacity: atRisk ? 0.08 : 0.28, dashArray: atRisk ? "4 4" : null })
+        .bindTooltip(bubbleTip(t), { sticky: true }).addTo(L_.marks);
       bounds.push([t.lat, t.lon]);
     }
   } else {
@@ -149,6 +210,38 @@ function drawLinks(t, color) {
   }
 }
 
+/* ---------- Real road geometry for route legs (GraphHopper via /api/road-leg) ----------
+   A leg is drawn as a dashed straight line until its road geometry arrives, then as the
+   road. Legs are fetched one at a time (the free GraphHopper plan is rate-limited) and
+   kept for the session; the server caches them on disk. */
+const ROAD = { geo: {}, queue: [], busy: false, off: false, timer: null };
+const legKey = (a, b) => `${a[0]},${a[1]};${b[0]},${b[1]}`;
+function roadPts(a, b) {
+  const k = legKey(a, b), g = ROAD.geo[k];
+  if (g) return g;
+  if (g === undefined && !ROAD.off && !ROAD.queue.some((q) => q.k === k)) { ROAD.queue.push({ k, a, b }); pumpRoads(); }
+  return null;
+}
+async function pumpRoads() {
+  if (ROAD.busy) return;
+  ROAD.busy = true;
+  while (ROAD.queue.length && !ROAD.off) {
+    const q = ROAD.queue[0];
+    let r;
+    try { r = await api(`/api/road-leg?a=${q.a.join(",")}&b=${q.b.join(",")}`); } catch (e) { r = { source: "error" }; }
+    if (r.source === "pending") { await sleep(Math.max(1, r.retry_after || 5) * 1000); continue; }
+    ROAD.queue.shift();
+    if (r.source === "graphhopper") { ROAD.geo[q.k] = r.coords; redrawRoutesSoon(); }
+    else if (r.source === "unavailable") ROAD.off = true;   // no API key: keep straight lines
+    else ROAD.geo[q.k] = false;                             // this leg failed: straight line, no retry
+  }
+  ROAD.busy = false;
+}
+function redrawRoutesSoon() {
+  clearTimeout(ROAD.timer);
+  ROAD.timer = setTimeout(() => { if (S.plan && S.step >= 4) { L_.routes.clearLayers(); drawRoutes(); } }, 250);
+}
+
 function drawRoutes() {
   if (S.filters.layers.has("routes")) return;
   for (const r of Object.values(S.plan.routes)) {
@@ -156,10 +249,13 @@ function drawRoutes() {
     const stops = r.stops.filter((st) => !S.filters.prio.has(st.priority));
     if (!r.stops.length) continue;
     const pts = [[r.start.lat, r.start.lon], ...r.stops.map((s) => [s.lat, s.lon])];
-    L.polyline(pts, { color: r.color, weight: 3.5, opacity: stops.length ? 0.95 : 0.25 }).addTo(L_.routes);
+    const opacity = stops.length ? 0.95 : 0.25;
     r.stops.forEach((s, i) => {
-      const a = pts[i], b = pts[i + 1];
-      L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], { interactive: false, icon: L.divIcon({ className: "", iconSize: null,
+      const a = pts[i], b = pts[i + 1], road = roadPts(a, b);
+      L.polyline(road || [a, b], road ? { color: r.color, weight: 3.5, opacity }
+        : { color: r.color, weight: 2.5, opacity: opacity * 0.7, dashArray: "6 6" }).addTo(L_.routes);
+      const mid = road ? road[Math.floor(road.length / 2)] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      L.marker(mid, { interactive: false, icon: L.divIcon({ className: "", iconSize: null,
         html: `<div class="seq-label" style="color:${r.color}">${esc(r.team_name.replace("Team ", ""))} ${s.sequence || "now"}</div>` }) }).addTo(L_.routes);
     });
   }
@@ -185,9 +281,19 @@ function fmePopup(d) {
   }).join("")}</div>`;
 }
 
+function bubbleTip(t) {
+  const r = t.impact_rate_idr_h, p = t.potential_impact_idr;
+  return `<div class="bubble-tip"><b>${esc(t.site_name)}</b>${t.down_now ? "" : ` <span class="sub">· on battery ${t.battery_remaining_h} h</span>`}
+    <div>Revenue <b>IDR ${fmtM(r.revenue)}/h</b></div>
+    <div>Business impact <b>IDR ${fmtM(r.total)}/h</b> <span class="sub">(churn ${fmtM(r.churn)} · SLA ${fmtM(r.sla)})</span></div>
+    <div>Potential, next ${p.horizon_h} h <b>IDR ${fmtM(p.total)}</b></div>
+    <div class="sub">${fmtN(t.subscribers_affected)} subscribers</div></div>`;
+}
+
 function popupHtml(t) {
   return `<div class="popup"><h4><span class="pri ${t.priority}">${t.priority}</span> ${S.step === 3 ? prioPos(t.task_id) : t.rank}. ${esc(t.site_name)}</h4>
     <div class="sub">${esc(FAULT[t.fault] || t.fault)} · ${fmtN(t.subscribers_affected)} subs · ${t.traffic_gb_h} GB/h</div>
+    <div class="sub">IDR ${fmtM(t.impact_rate_idr_h.total)}/h · potential IDR ${fmtM(t.potential_impact_idr.total)} in ${t.potential_impact_idr.horizon_h} h</div>
     <ul>${t.reasons.slice(0, 4).map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>`;
 }
 
@@ -203,8 +309,12 @@ function drawLegend() {
     groups.push(`<div class="lg-group"><span class="lg-title">Severity</span>${["Critical", "Major", "Minor"].map((k) =>
       `<span class="fchip"><i style="background:${SEVCOL[k]}"></i>${k}</span>`).join("")}</div>`);
   } else if (S.step === 2) {
-    groups.push(`<div class="lg-group"><span class="lg-title">Impact</span><span class="fchip"><i style="background:#c2479f"></i>Impacted site (size = subscribers)</span>
-      ${chip("layers", "links", "Hub links", '<i class="bar" style="background:#c2479f"></i>', S.filters.layers.has("links"))}</div>`);
+    const m = BUBBLE[S.bubble];
+    groups.push(`<div class="lg-group"><span class="lg-title">Bubble size</span>${Object.entries(BUBBLE).map(([k, b]) =>
+      `<button class="fchip radio${k === S.bubble ? " on" : ""}" data-g="bubble" data-k="${k}"><i style="background:${b.color}"></i>${esc(b.label)}</button>`).join("")}</div>`);
+    groups.push(`<div class="lg-group"><span class="lg-title">Status</span><span class="fchip"><i style="background:${m.color}"></i>Down now</span>
+      <span class="fchip"><i class="ring" style="border-color:${m.color}"></i>On battery (at risk)</span>
+      ${chip("layers", "links", "Hub links", `<i class="bar" style="background:${m.color}"></i>`, S.filters.layers.has("links"))}</div>`);
   } else {
     const counts = S.plan.summary.priority_counts;
     groups.push(`<div class="lg-group"><span class="lg-title">Priority</span>${["P1", "P2", "P3", "P4"].map((p) =>
@@ -224,7 +334,8 @@ function onLegendClick(e) {
   const b = e.target.closest("[data-g]");
   if (!b || !b.dataset.g) return;
   const g = b.dataset.g, k = b.dataset.k;
-  if (g === "all") { S.filters.prio.clear(); S.filters.teams.clear(); S.filters.layers = new Set(["healthy"]); }
+  if (g === "bubble") { S.bubble = k; S.fitted = true; }
+  else if (g === "all") { S.filters.prio.clear(); S.filters.teams.clear(); S.filters.layers = new Set(["healthy"]); }
   else if (k === "__only_P1") { S.filters.prio = new Set(["P2", "P3", "P4"]); }
   else { const set = S.filters[g]; set.has(k) ? set.delete(k) : set.add(k); }
   drawMap(); renderStep(false);
@@ -316,7 +427,8 @@ function stepTicket() {
     ran.length ? `<div class="cause"><span class="dot" style="background:#38a3d6"></span><div><b>RAN equipment</b> — ${ran.length} fault(s)${ran.some((t) => t.action === "REMOTE_RESET") ? ", 1 fixable remotely" : ""}</div></div>` : "",
   ].join("");
   const blocked = inc.blocked_sites || [];
-  const sitesSorted = [...p.tasks].sort((a, b) => (a.alarm_id > b.alarm_id ? 1 : -1));
+  const sitesSorted = [...p.tasks].sort((a, b) => b.potential_impact_idr.total - a.potential_impact_idr.total);
+  const pot = sm.potential_impact_idr;
   return head("Step 2 · Ticket", "Incident ticket", `${v.alarms.length} alarms were correlated into ${p.tasks.length} faults and one ticket.`) +
     `<div class="card"><div class="ticket-head"><div><div class="ticket-id">${esc(inc.incident_id)}</div><b>${esc(inc.title)}</b></div>
       <div><span class="pill open">Open</span> <span class="pill crit">Critical</span></div></div>
@@ -325,21 +437,60 @@ function stepTicket() {
     <h4>Root causes</h4><div class="card">${causes}</div>
     ${contextCard()}
     <h4>Who is impacted</h4>
-    <div class="bignums"><div class="bn hl"><div class="l">Subscribers impacted now</div><div class="v">${fmtN(sm.subscribers_affected)}</div><div class="s">+${fmtN(sm.subscribers_at_risk)} at risk on battery</div></div>
+    <div class="bignums four"><div class="bn hl"><div class="l">Subscribers impacted now</div><div class="v">${fmtN(sm.subscribers_affected)}</div><div class="s">+${fmtN(sm.subscribers_at_risk)} at risk on battery</div></div>
       <div class="bn"><div class="l">Business impact</div><div class="v">IDR ${fmtM(sm.impact_rate_idr_h)}</div><div class="s">per hour · revenue ${fmtM(sm.revenue_rate_idr_h)}</div></div>
+      <div class="bn warn"><div class="l">Potential impact · next ${pot.horizon_h} h</div><div class="v">IDR ${fmtM(pot.total)}</div><div class="s">if nothing is fixed · ${fmtM(pot.from_at_risk)} from battery sites</div></div>
       <div class="bn"><div class="l">Traffic lost</div><div class="v">${fmtTB(sm.traffic_gb_h_down)}</div><div class="s">per hour</div></div></div>
+    ${impactCalcCard(sm)}
     <div class="card" style="margin-top:10px"><div class="row-between"><b>Customer segments impacted</b><span class="sub">subscribers on sites down now</span></div>
       <div style="margin-top:8px">${segbar(sm.segments_down, true)}</div>${seglegend(sm.segments_down)}</div>
     <h4>Impacted sites (${p.tasks.length} faults, not yet prioritized)</h4>
-    <table><thead><tr><th>Site</th><th>Fault</th><th>Status</th><th class="num">Subscribers</th></tr></thead><tbody>${sitesSorted.map((t) =>
-      `<tr><td>${esc(t.site_name)}${t.critical ? '<span class="flag crit">Critical</span>' : ""}${t.affected_sites.length > 1 ? `<span class="flag">+${t.affected_sites.length - 1} isolated</span>` : ""}<div class="sub">${esc(t.site_id)}</div></td>
+    <table><thead><tr><th>Site</th><th>Fault</th><th>Status</th><th class="num">Subscribers</th><th class="num">IDR/h<div class="sub">potential ${pot.horizon_h} h</div></th></tr></thead><tbody>${sitesSorted.map((t) =>
+      `<tr class="${hubRow(t).trim()}"><td>${esc(t.site_name)}${hubFlag(t)}${t.critical ? '<span class="flag crit">Critical</span>' : ""}${!t.is_hub && t.affected_sites.length > 1 ? `<span class="flag">+${t.affected_sites.length - 1} isolated</span>` : ""}<div class="sub">${esc(t.site_id)}</div></td>
        <td>${esc(FAULT[t.fault] || t.fault)}</td>
        <td>${t.battery_remaining_h != null ? `<span class="status next">Battery ${t.battery_remaining_h} h</span>` : '<span class="status block">Down</span>'}</td>
-       <td class="num">${fmtN(t.subscribers_affected)}<div class="seg-mini" style="margin-left:auto">${segbar(t.segments)}</div></td></tr>`).join("")}</tbody></table>`;
+       <td class="num">${fmtN(t.subscribers_affected)}<div class="seg-mini" style="margin-left:auto">${segbar(t.segments)}</div></td>
+       <td class="num">${fmtM(t.impact_rate_idr_h.total)}<div class="sub">${fmtM(t.potential_impact_idr.total)}</div></td></tr>`).join("")}</tbody></table>`;
+}
+
+/* Business impact calculation: per-hour rate now and potential over the horizon. */
+function impactCalcCard(sm) {
+  const pot = sm.potential_impact_idr, a = S.network.assumptions || {};
+  const rows = [["Revenue at risk", sm.revenue_rate_idr_h, pot.revenue], ["Churn exposure", sm.churn_rate_idr_h, pot.churn],
+    ["Enterprise SLA", sm.sla_rate_idr_h, pot.sla]];
+  return `<div class="card calc" style="margin-top:10px"><div class="row-between"><b>Business impact calculation</b><span class="sub">IDR, synthetic assumptions</span></div>
+    <table><thead><tr><th>Component</th><th class="num">Now, per hour</th><th class="num">Potential, next ${pot.horizon_h} h</th></tr></thead><tbody>
+      ${rows.map(([l, r, p]) => `<tr><td>${l}</td><td class="num">${fmtM(r)}</td><td class="num">${fmtM(p)}</td></tr>`).join("")}
+      <tr class="tot"><td>Total business impact</td><td class="num">${fmtM(sm.impact_rate_idr_h)}</td><td class="num">${fmtM(pot.total)}</td></tr></tbody></table>
+    <div class="sub" style="margin-top:6px">Sites still on battery add IDR ${fmtM(sm.at_risk_rate_idr_h)}/h once they run out; ${fmtM(pot.from_at_risk)} of the potential comes from them.</div>
+    <details class="formula"><summary>How it is calculated</summary><ul>
+      <li><b>Revenue</b> = traffic GB/h × IDR ${fmtN(a.revenue_per_gb_idr)}/GB × (1 − neighbour coverage)</li>
+      <li><b>Churn</b> = affected subscribers × churn probability per outage hour × segment ARPU × ${a.customer_lifetime_months ?? "–"} months lifetime</li>
+      <li><b>SLA</b> = enterprise customers × IDR ${fmtN(a.sla_penalty_per_enterprise_per_hour_idr)} per hour</li>
+      <li><b>Potential</b> = the sum above, accumulated hour by hour along each site's traffic profile for the next ${pot.horizon_h} h if nothing is fixed. Battery sites count only from depletion.</li>
+    </ul></details></div>`;
 }
 
 /* Live field context (MCP field_context: Open-Meteo + Google News) */
 const RISKCOL = { High: "var(--p1)", Medium: "var(--p2)", Low: "var(--good)", Unknown: "var(--muted)" };
+/* WMO weather code -> icon (Open-Meteo codes) */
+function wxIcon(code) {
+  if (code == null) return "🌡️";
+  if (code === 0) return "☀️";
+  if (code <= 2) return "🌤️";
+  if (code === 3) return "☁️";
+  if (code <= 48) return "🌫️";
+  if (code <= 57) return "🌦️";
+  if (code <= 67) return "🌧️";
+  if (code <= 77) return "🌨️";
+  if (code <= 82) return "🌦️";
+  return "⛈️";
+}
+function wxIcons(a) {
+  const now = `<span title="${esc(a.now.condition)} now">${wxIcon(a.now.code)}</span>`;
+  if (a.worst_code == null || wxIcon(a.worst_code) === wxIcon(a.now.code)) return now;
+  return `${now}<span class="wx-arrow">→</span><span title="${esc(a.worst_condition)} expected">${wxIcon(a.worst_code)}</span>`;
+}
 async function loadContext() {
   const inc = S.inc;
   if (S.contextFor === inc) return;
@@ -354,6 +505,7 @@ function contextCard() {
   const w = c.weather, n = c.news;
   const wx = w.error ? `<div class="muted">${esc(w.error)}</div>` : w.areas.map((a) => `<div class="wx-row">
       <span class="wx-risk" style="color:${RISKCOL[a.risk]}">${esc(a.risk)}</span>
+      <span class="wx-icon">${wxIcons(a)}</span>
       <span><b>${esc(a.name)}</b> <span class="sub">${esc(a.now.condition)}, ${a.now.temp_c}°C now · peak ${a.peak_rain_mm_h} mm/h at ${esc(a.peak_rain_at)} · rain chance ${a.max_rain_probability_pct}%</span></span></div>`).join("");
   const note = !w.error && w.areas.length ? `<div class="wx-note">${esc(w.areas[0].notes[0])}</div>` : "";
   const news = n.results.length ? n.results.slice(0, 4).map((it) => `<div class="news-row"><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.title)}</a>
@@ -372,9 +524,9 @@ function stepPrioritize() {
     `<div class="chips">${["P1", "P2", "P3", "P4"].map((k) => chip("prio", k, `${k} · ${p.summary.priority_counts[k]}`, `<i style="background:${PCOL[k]}"></i>`, S.filters.prio.has(k))).join("")}
       <button class="link" data-g="prio" data-k="__only_P1">Only P1</button>${hidden ? `<button class="link" data-g="all" data-k="">Show all (${hidden} hidden)</button>` : ""}</div>
     <table style="margin-top:8px"><thead><tr><th class="num">#</th><th>Pri</th><th>Site</th><th>Traffic now</th><th class="num">Subscribers</th><th class="num">IDR/h</th></tr></thead>
-    <tbody>${list.map((t) => `<tr class="click${S.selected === t.task_id ? " sel" : ""}" data-task="${esc(t.task_id)}">
+    <tbody>${list.map((t) => `<tr class="click${hubRow(t)}${S.selected === t.task_id ? " sel" : ""}" data-task="${esc(t.task_id)}">
       <td class="num">${prioPos(t.task_id)}</td><td><span class="pri ${t.priority}">${t.priority}</span></td>
-      <td>${esc(t.site_name)}${t.critical ? '<span class="flag crit">Critical</span>' : ""}${t.is_hub && t.affected_sites.length > 1 ? `<span class="flag">Hub +${t.affected_sites.length - 1}</span>` : ""}
+      <td>${esc(t.site_name)}${hubFlag(t)}${t.critical ? '<span class="flag crit">Critical</span>' : ""}
         <div class="sub">${esc(FAULT[t.fault] || t.fault)}${t.battery_remaining_h != null ? ` · battery ${t.battery_remaining_h} h` : ""}</div></td>
       <td>${t.traffic_gb_h} GB/h<div class="sub">${fmtTB(t.daily_traffic_gb)}/day</div></td>
       <td class="num">${fmtN(t.subscribers_affected)}<div class="sub">HVC ${fmtN(t.segments.HVC)}</div></td>
@@ -406,7 +558,8 @@ function renderDetail() {
     <span class="sub"> · ${esc(t.fault_label)}</span>
     <dl class="kv"><dt>Traffic now</dt><dd>${t.traffic_gb_h} GB/h</dd><dt>Revenue</dt><dd>IDR ${fmtM(r.revenue)}/h</dd>
       <dt>Subscribers</dt><dd>${fmtN(t.subscribers_affected)}</dd><dt>Churn</dt><dd>IDR ${fmtM(r.churn)}/h</dd>
-      <dt>Priority score</dt><dd>${t.priority_score}</dd><dt>SLA</dt><dd>IDR ${fmtM(r.sla)}/h</dd></dl>
+      <dt>Priority score</dt><dd>${t.priority_score}</dd><dt>SLA</dt><dd>IDR ${fmtM(r.sla)}/h</dd>
+      <dt>Business impact</dt><dd>IDR ${fmtM(r.total)}/h</dd><dt>Potential (${t.potential_impact_idr.horizon_h} h)</dt><dd>IDR ${fmtM(t.potential_impact_idr.total)}</dd></dl>
     <div style="margin-top:8px">${segbar(t.segments)}</div>${seglegend(t.segments)}
     <ul class="why">${t.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
 }
@@ -428,7 +581,7 @@ function stepDispatch() {
         <div class="route">${r.stops.length ? r.stops.map((s, i) => `${i ? '<span class="arr">→</span>' : ""}<span class="stop"><span class="pri ${s.priority}">${s.priority}</span>${esc(S.sitesById[s.site_id].name)}</span>`).join("") : '<span class="sub">Idle — standby</span>'}</div></div>`).join("")}</div>`;
   }).join("");
   const wx = S.context && S.context.weather && !S.context.weather.error ? S.context.weather : null;
-  const wxWarn = wx && wx.overall_risk !== "Low" ? `<div class="card wx-warn"><b>Weather ${esc(wx.overall_risk.toLowerCase())} risk</b> — ${esc(wx.areas[0].notes[0])} Peak ${wx.areas[0].peak_rain_mm_h} mm/h around ${esc(wx.areas[0].peak_rain_at)} in ${esc(wx.areas[0].name)}.</div>` : "";
+  const wxWarn = wx && wx.overall_risk !== "Low" ? `<div class="card wx-warn"><span class="wx-icon">${wxIcons(wx.areas[0])}</span> <b>Weather ${esc(wx.overall_risk.toLowerCase())} risk</b> — ${esc(wx.areas[0].notes[0])} Peak ${wx.areas[0].peak_rain_mm_h} mm/h around ${esc(wx.areas[0].peak_rain_at)} in ${esc(wx.areas[0].name)}.</div>` : "";
   return head("Step 4 · Act", "Dispatch FME teams", "Each FME office sends its teams along a route ordered by value restored per hour. Map numbers now show the fix order.") +
     wxWarn + officeCards +
     (remote.length ? `<h4>Remote first — no truck roll</h4><div class="card">${remote.map((t) => `<div class="row-between"><span>${esc(t.site_name)} · ${esc(FAULT[t.fault])}</span>
