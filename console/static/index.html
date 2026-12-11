@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOCX Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2326c6da%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2216%22 text-anchor=%22middle%22 font-family=%22Arial%22 font-weight=%22bold%22 fill=%22%23031418%22%3EN%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/vendor/leaflet.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo">NOCX</span>
+    <div>
+      <div class="brand-title">Incident Site-Fix Prioritization</div>
+      <div class="brand-sub">Faster response · Revenue protection · Churn prevention</div>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="region-btns" id="regionBtns" role="group" aria-label="Region"></div>
+    <select id="incidentSelect" aria-label="Incident"></select>
+    <div class="clock" title="Simulation clock"><span class="clock-label">Clock</span><span id="clock">--:--</span></div>
+    <button id="btnReplan" class="btn primary" title="Re-run the prioritization engine">Re-plan</button>
+    <button id="btnInject" class="btn warn" title="A new alarm arrives (scripted)">New alarm</button>
+    <button id="btnAdvance" class="btn" title="Advance the simulation clock 30 minutes">+30 min</button>
+    <button id="btnDispatch" class="btn" title="Commit the plan as field work orders">Dispatch plan</button>
+    <button id="btnReset" class="btn ghost" title="Reset this incident">Reset</button>
+  </div>
+</header>
+
+<section class="kpis" id="kpis">
+  <div class="kpi"><div class="kpi-label">Sites down now</div><div class="kpi-value" id="kSites">-</div><div class="kpi-sub" id="kSitesSub"></div></div>
+  <div class="kpi"><div class="kpi-label">Subscribers affected</div><div class="kpi-value" id="kSubs">-</div><div class="kpi-sub">right now</div></div>
+  <div class="kpi"><div class="kpi-label">Business impact</div><div class="kpi-value" id="kRate">-</div><div class="kpi-sub" id="kRateSub">IDR per hour</div></div>
+  <div class="kpi"><div class="kpi-label">Priority scale</div><div class="kpi-value pcounts" id="kPrio">-</div><div class="kpi-sub">P1 · P2 · P3 · P4</div></div>
+  <div class="kpi"><div class="kpi-label">All sites restored in</div><div class="kpi-value" id="kRestore">-</div><div class="kpi-sub" id="kRestoreSub"></div></div>
+  <div class="kpi accent"><div class="kpi-label">Saved vs traffic-only</div><div class="kpi-value" id="kSaved">-</div><div class="kpi-sub" id="kSavedSub"></div></div>
+</section>
+
+<main class="layout">
+  <section class="map-wrap">
+    <div id="map"></div>
+    <div class="legend" id="legend">
+      <div class="lg-title">Priority</div>
+      <div><span class="dot p1"></span>P1 act now</div>
+      <div><span class="dot p2"></span>P2 next wave</div>
+      <div><span class="dot p3"></span>P3 this shift</div>
+      <div><span class="dot p4"></span>P4 later</div>
+      <div><span class="dot ok"></span>Restored / healthy</div>
+      <div><span class="sq"></span>Transmission hub</div>
+      <div><span class="dash"></span>Isolated by hub</div>
+      <div><span class="house">⌂</span>Depot</div>
+      <div class="lg-teams" id="legendTeams"></div>
+    </div>
+    <div class="banner" id="banner" hidden></div>
+  </section>
+
+  <aside class="side">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="list">Fix list</button>
+      <button class="tab" data-tab="bottom">Bottom line</button>
+      <button class="tab" data-tab="agent">Agent</button>
+      <button class="tab" data-tab="brief">Brief</button>
+      <button class="tab" data-tab="tune">Tune</button>
+      <button class="tab" data-tab="events">Events</button>
+    </nav>
+
+    <div class="panel active" id="tab-list">
+      <div class="panel-head">
+        <div id="planMeta" class="muted small"></div>
+      </div>
+      <div class="table-wrap">
+        <table class="fix">
+          <thead><tr><th>#</th><th>P</th><th>Site</th><th>Fault</th><th>Action / team</th><th>Restore</th><th>Impact/h</th><th></th></tr></thead>
+          <tbody id="fixBody"></tbody>
+        </table>
+      </div>
+      <div id="taskDetail" class="detail" hidden></div>
+    </div>
+
+    <div class="panel" id="tab-bottom">
+      <div class="headline" id="headline"></div>
+      <div class="chart-box"><canvas id="chartBars" height="220"></canvas></div>
+      <div class="chart-box"><canvas id="chartLine" height="220"></canvas></div>
+      <div class="table-wrap"><table class="cmp"><thead><tr><th>Strategy</th><th>Total impact</th><th>Revenue</th><th>Churn</th><th>SLA</th><th>Sub-hours</th><th>Critical h</th><th>All by</th><th>km</th></tr></thead><tbody id="cmpBody"></tbody></table></div>
+      <p class="muted small" id="cmpNote"></p>
+    </div>
+
+    <div class="panel" id="tab-agent">
+      <div class="quick">
+        <button class="chip" data-q="Triage this incident, give me the prioritized site fix list with field team routes and the bottom line, then execute the remote resets and dispatch the teams - I will approve each action here.">Triage &amp; prioritize</button>
+        <button class="chip" data-q="A new alarm arrived. Re-plan, tell me what changed versus the previous plan, and re-dispatch the teams - I will approve it here.">Re-plan after new alarm</button>
+        <button class="chip" data-q="Write the field work orders for every team and dispatch them after my approval.">Work orders &amp; dispatch</button>
+        <button class="chip" data-q="Write the bottom-line management report for this incident: revenue protected, churn prevented and faster response versus naive dispatch.">Bottom-line report</button>
+      </div>
+      <div class="chat" id="chat"></div>
+      <form class="chat-input" id="chatForm">
+        <textarea id="chatText" rows="2" placeholder="Ask the NOCX agent... e.g. Which sites first and why?"></textarea>
+        <div class="chat-actions">
+          <button type="button" class="btn ghost small" id="btnNewThread" title="Start a fresh conversation">New chat</button>
+          <button type="submit" class="btn primary" id="btnSend">Send</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel" id="tab-brief">
+      <div class="panel-head"><span class="muted small">Written by the agent to /workspace/telco/</span><button class="btn ghost small" id="btnRefreshBrief">Refresh</button></div>
+      <div id="briefs" class="md"></div>
+    </div>
+
+    <div class="panel" id="tab-tune">
+      <p class="muted small">Business weights steer the optimizer. Re-plan to apply.</p>
+      <label class="slider">Revenue at risk <span id="vRev">1.0</span><input type="range" id="wRev" min="0" max="3" step="0.1" value="1"></label>
+      <label class="slider">Churn exposure <span id="vChurn">1.0</span><input type="range" id="wChurn" min="0" max="3" step="0.1" value="1"></label>
+      <label class="slider">Enterprise SLA <span id="vSla">1.0</span><input type="range" id="wSla" min="0" max="3" step="0.1" value="1"></label>
+      <label class="slider">Critical-site penalty (IDR M/h) <span id="vCrit">15</span><input type="range" id="wCrit" min="0" max="60" step="1" value="15"></label>
+      <div class="team-pick"><div class="muted small">Available teams</div><div id="teamChecks"></div></div>
+      <button class="btn primary" id="btnApplyTune">Apply &amp; re-plan</button>
+      <h4>Assumptions</h4>
+      <ul id="assumptions" class="muted small"></ul>
+    </div>
+
+    <div class="panel" id="tab-events">
+      <ul id="events" class="events"></ul>
+      <h4>Active alarms</h4>
+      <div class="table-wrap"><table class="alarms"><thead><tr><th>Time</th><th>Site</th><th>Alarm</th></tr></thead><tbody id="alarmBody"></tbody></table></div>
+    </div>
+  </aside>
+</main>
+
+<script src="/static/vendor/leaflet.js"></script>
+<script src="/static/vendor/chart.umd.min.js"></script>
+<script src="/static/vendor/marked.min.js"></script>
+<script src="/static/vendor/purify.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

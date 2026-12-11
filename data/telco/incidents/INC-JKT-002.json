@@ -1,0 +1,126 @@
+{
+  "incident_id": "INC-JKT-002",
+  "title": "North Jakarta flash flood - power and transport failures",
+  "description": "Evening peak, heavy rain. Flooding in Kelapa Gading, Sunter, Pluit and Tanjung Priok causes PLN cuts and a submerged fiber joint at the Kelapa Gading hub. Pluit 1 is inaccessible (road flooded > 50 cm).",
+  "detected_at": "2026-12-11T17:30:00+07:00",
+  "region": "Jakarta Utara",
+  "available_teams": [
+    "T-CHARLIE",
+    "T-DELTA",
+    "T-ECHO"
+  ],
+  "blocked_sites": [
+    {
+      "site_id": "JKT-PLU-001",
+      "reason": "Access road flooded > 50 cm (field safety rule)"
+    }
+  ],
+  "alarms": [
+    {
+      "alarm_id": "ALM-002-001",
+      "site_id": "JKT-KLG-001",
+      "fault": "FIBER_CUT",
+      "raised_min": 0,
+      "note": "Flooded manhole, fiber joint closure submerged"
+    },
+    {
+      "alarm_id": "ALM-002-002",
+      "site_id": "JKT-KLG-002",
+      "fault": "SITE_ISOLATED",
+      "raised_min": 1
+    },
+    {
+      "alarm_id": "ALM-002-003",
+      "site_id": "JKT-KLG-003",
+      "fault": "SITE_ISOLATED",
+      "raised_min": 1
+    },
+    {
+      "alarm_id": "ALM-002-004",
+      "site_id": "JKT-SNT-001",
+      "fault": "POWER_SITE_DOWN",
+      "raised_min": 1
+    },
+    {
+      "alarm_id": "ALM-002-005",
+      "site_id": "JKT-SNT-002",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 2,
+      "battery_remaining_h": 1.0
+    },
+    {
+      "alarm_id": "ALM-002-006",
+      "site_id": "JKT-TPK-001",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 2,
+      "battery_remaining_h": 2.5
+    },
+    {
+      "alarm_id": "ALM-002-007",
+      "site_id": "JKT-TPK-002",
+      "fault": "POWER_SITE_DOWN",
+      "raised_min": 3
+    },
+    {
+      "alarm_id": "ALM-002-008",
+      "site_id": "JKT-PLU-001",
+      "fault": "POWER_SITE_DOWN",
+      "raised_min": 4
+    },
+    {
+      "alarm_id": "ALM-002-009",
+      "site_id": "JKT-PLU-002",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 4,
+      "battery_remaining_h": 0.75
+    },
+    {
+      "alarm_id": "ALM-002-010",
+      "site_id": "JKT-KTA-001",
+      "fault": "MW_LINK_DOWN",
+      "raised_min": 6
+    },
+    {
+      "alarm_id": "ALM-002-011",
+      "site_id": "JKT-PIK-001",
+      "fault": "BBU_HANG",
+      "raised_min": 7
+    },
+    {
+      "alarm_id": "ALM-002-012",
+      "site_id": "JKT-GLD-001",
+      "fault": "VSWR_DEGRADED",
+      "raised_min": 8
+    },
+    {
+      "alarm_id": "ALM-002-013",
+      "site_id": "JKT-CPT-001",
+      "fault": "RRU_FAULT",
+      "raised_min": 9
+    },
+    {
+      "alarm_id": "ALM-002-014",
+      "site_id": "JKT-PIK-002",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 10,
+      "battery_remaining_h": 3.0
+    }
+  ],
+  "injections": [
+    {
+      "injection_id": "INJ-002-A",
+      "at_min": 45,
+      "title": "Soekarno-Hatta airport site mains failure (40 min battery left)",
+      "alarms": [
+        {
+          "alarm_id": "ALM-002-900",
+          "site_id": "JKT-CGK-001",
+          "fault": "MAINS_FAILURE",
+          "raised_min": 45,
+          "battery_remaining_h": 0.67
+        }
+      ]
+    }
+  ],
+  "region_code": "JKT"
+}

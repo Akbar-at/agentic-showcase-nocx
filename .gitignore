@@ -1,0 +1,16 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# Secrets - never commit real keys (use .env.example as the template)
+.env
+
+# Runtime state written by the agent / console (recreated on first run)
+workspaces/telco/*
+!workspaces/telco/.keep
+memories/conversation_history_*.json
+console.log

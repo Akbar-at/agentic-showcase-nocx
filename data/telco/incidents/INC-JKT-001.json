@@ -1,0 +1,153 @@
+{
+  "incident_id": "INC-JKT-001",
+  "title": "South Jakarta PLN power outage + fiber cut at Kuningan hub",
+  "description": "Weekday morning peak. A PLN grid disturbance hits Kebayoran/Blok M/Senayan/Pondok Indah, roadworks cut the fiber feeding the Kuningan transmission hub, and several unrelated RAN faults are open at the same time.",
+  "detected_at": "2026-12-11T08:40:00+07:00",
+  "region": "Jakarta Selatan / Pusat",
+  "available_teams": [
+    "T-ALPHA",
+    "T-BRAVO",
+    "T-CHARLIE",
+    "T-ECHO"
+  ],
+  "blocked_sites": [],
+  "alarms": [
+    {
+      "alarm_id": "ALM-001-001",
+      "site_id": "JKT-KNG-001",
+      "fault": "FIBER_CUT",
+      "raised_min": 0,
+      "note": "Third-party roadworks on Jl. HR Rasuna Said"
+    },
+    {
+      "alarm_id": "ALM-001-002",
+      "site_id": "JKT-KNG-002",
+      "fault": "SITE_ISOLATED",
+      "raised_min": 1
+    },
+    {
+      "alarm_id": "ALM-001-003",
+      "site_id": "JKT-KNG-003",
+      "fault": "SITE_ISOLATED",
+      "raised_min": 1
+    },
+    {
+      "alarm_id": "ALM-001-004",
+      "site_id": "JKT-STB-001",
+      "fault": "SITE_ISOLATED",
+      "raised_min": 1
+    },
+    {
+      "alarm_id": "ALM-001-005",
+      "site_id": "JKT-KBY-002",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 2,
+      "battery_remaining_h": 0.5
+    },
+    {
+      "alarm_id": "ALM-001-006",
+      "site_id": "JKT-BLM-001",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 2,
+      "battery_remaining_h": 1.5
+    },
+    {
+      "alarm_id": "ALM-001-007",
+      "site_id": "JKT-SNY-001",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 3,
+      "battery_remaining_h": 3.5
+    },
+    {
+      "alarm_id": "ALM-001-008",
+      "site_id": "JKT-BLM-002",
+      "fault": "POWER_SITE_DOWN",
+      "raised_min": 4
+    },
+    {
+      "alarm_id": "ALM-001-009",
+      "site_id": "JKT-KMG-001",
+      "fault": "POWER_SITE_DOWN",
+      "raised_min": 5
+    },
+    {
+      "alarm_id": "ALM-001-010",
+      "site_id": "JKT-RSP-001",
+      "fault": "RRU_FAULT",
+      "raised_min": 6
+    },
+    {
+      "alarm_id": "ALM-001-011",
+      "site_id": "JKT-TBT-001",
+      "fault": "BBU_HANG",
+      "raised_min": 7
+    },
+    {
+      "alarm_id": "ALM-001-012",
+      "site_id": "JKT-CLD-002",
+      "fault": "MW_LINK_DOWN",
+      "raised_min": 8
+    },
+    {
+      "alarm_id": "ALM-001-013",
+      "site_id": "JKT-PSM-001",
+      "fault": "VSWR_DEGRADED",
+      "raised_min": 9
+    },
+    {
+      "alarm_id": "ALM-001-014",
+      "site_id": "JKT-SCB-002",
+      "fault": "RRU_FAULT",
+      "raised_min": 10
+    },
+    {
+      "alarm_id": "ALM-001-015",
+      "site_id": "JKT-TBS-001",
+      "fault": "POWER_SITE_DOWN",
+      "raised_min": 11
+    },
+    {
+      "alarm_id": "ALM-001-016",
+      "site_id": "JKT-PDI-001",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 12,
+      "battery_remaining_h": 2.0
+    },
+    {
+      "alarm_id": "ALM-001-017",
+      "site_id": "JKT-CWG-001",
+      "fault": "MW_LINK_DOWN",
+      "raised_min": 13
+    }
+  ],
+  "injections": [
+    {
+      "injection_id": "INJ-001-A",
+      "at_min": 60,
+      "title": "RSCM hospital site loses mains power (35 min battery left)",
+      "alarms": [
+        {
+          "alarm_id": "ALM-001-900",
+          "site_id": "JKT-SLM-001",
+          "fault": "MAINS_FAILURE",
+          "raised_min": 60,
+          "battery_remaining_h": 0.6
+        }
+      ]
+    },
+    {
+      "injection_id": "INJ-001-B",
+      "at_min": 90,
+      "title": "Gambir government district microwave link down",
+      "alarms": [
+        {
+          "alarm_id": "ALM-001-901",
+          "site_id": "JKT-GMB-001",
+          "fault": "MW_LINK_DOWN",
+          "raised_min": 90
+        }
+      ]
+    }
+  ],
+  "region_code": "JKT"
+}

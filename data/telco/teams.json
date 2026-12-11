@@ -1,0 +1,103 @@
+[
+  {
+    "team_id": "T-ALPHA",
+    "name": "Team Alpha",
+    "depot_id": "DEP-SEL",
+    "capabilities": [
+      "power",
+      "ran"
+    ],
+    "color": "#e6194b",
+    "region": "JKT"
+  },
+  {
+    "team_id": "T-BRAVO",
+    "name": "Team Bravo",
+    "depot_id": "DEP-SEL",
+    "capabilities": [
+      "transmission",
+      "ran"
+    ],
+    "color": "#3cb44b",
+    "region": "JKT"
+  },
+  {
+    "team_id": "T-CHARLIE",
+    "name": "Team Charlie",
+    "depot_id": "DEP-PST",
+    "capabilities": [
+      "power",
+      "ran",
+      "transmission"
+    ],
+    "color": "#4363d8",
+    "region": "JKT"
+  },
+  {
+    "team_id": "T-DELTA",
+    "name": "Team Delta",
+    "depot_id": "DEP-UTR",
+    "capabilities": [
+      "power",
+      "transmission"
+    ],
+    "color": "#f58231",
+    "region": "JKT"
+  },
+  {
+    "team_id": "T-ECHO",
+    "name": "Team Echo",
+    "depot_id": "DEP-BRT",
+    "capabilities": [
+      "power",
+      "ran"
+    ],
+    "color": "#911eb4",
+    "region": "JKT"
+  },
+  {
+    "team_id": "T-KESAWAN",
+    "name": "Team Kesawan",
+    "depot_id": "DEP-MDN",
+    "capabilities": [
+      "power",
+      "ran"
+    ],
+    "color": "#e6194b",
+    "region": "SUM"
+  },
+  {
+    "team_id": "T-DELI",
+    "name": "Team Deli",
+    "depot_id": "DEP-MDN",
+    "capabilities": [
+      "transmission",
+      "ran",
+      "power"
+    ],
+    "color": "#3cb44b",
+    "region": "SUM"
+  },
+  {
+    "team_id": "T-KUALA",
+    "name": "Team Kuala",
+    "depot_id": "DEP-DLS",
+    "capabilities": [
+      "power",
+      "ran"
+    ],
+    "color": "#4363d8",
+    "region": "SUM"
+  },
+  {
+    "team_id": "T-TOBA",
+    "name": "Team Toba",
+    "depot_id": "DEP-PMS",
+    "capabilities": [
+      "power",
+      "transmission"
+    ],
+    "color": "#f58231",
+    "region": "SUM"
+  }
+]

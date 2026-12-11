@@ -1,0 +1,153 @@
+{
+  "incident_id": "INC-SUM-001",
+  "region_code": "SUM",
+  "title": "North Sumatra storm - Medan PLN outage + landslide fiber cut to Karo highlands",
+  "description": "Evening peak, heavy rain across Medan and Deli Serdang. A PLN feeder trip takes down power in central Medan (incl. RSUP H. Adam Malik), a landslide on the Medan-Berastagi road cuts the fiber into the Pancur Batu hub isolating Sibolangit, Berastagi and Kabanjahe, and faults are open as far as Tebing Tinggi and Parapat (Lake Toba), 50-170 km from Medan. Sibolangit is inside the landslide zone and cannot be reached.",
+  "detected_at": "2026-12-11T19:10:00+07:00",
+  "region": "North Sumatra (Medan, Deli Serdang, Karo, Simalungun)",
+  "available_teams": [
+    "T-KESAWAN",
+    "T-DELI",
+    "T-KUALA",
+    "T-TOBA"
+  ],
+  "blocked_sites": [
+    {
+      "site_id": "SUM-SBL-001",
+      "reason": "Landslide on Jl. Jamin Ginting - road closed by BPBD (field safety rule)"
+    }
+  ],
+  "alarms": [
+    {
+      "alarm_id": "ALM-S01-001",
+      "site_id": "SUM-PCB-001",
+      "fault": "FIBER_CUT",
+      "raised_min": 0,
+      "note": "Landslide on Jl. Jamin Ginting (Medan-Berastagi) cut the fiber route"
+    },
+    {
+      "alarm_id": "ALM-S01-002",
+      "site_id": "SUM-SBL-001",
+      "fault": "SITE_ISOLATED",
+      "raised_min": 1
+    },
+    {
+      "alarm_id": "ALM-S01-003",
+      "site_id": "SUM-BRS-001",
+      "fault": "SITE_ISOLATED",
+      "raised_min": 1
+    },
+    {
+      "alarm_id": "ALM-S01-004",
+      "site_id": "SUM-KBJ-001",
+      "fault": "SITE_ISOLATED",
+      "raised_min": 1
+    },
+    {
+      "alarm_id": "ALM-S01-005",
+      "site_id": "SUM-MKP-002",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 2,
+      "battery_remaining_h": 0.5
+    },
+    {
+      "alarm_id": "ALM-S01-006",
+      "site_id": "SUM-MPL-001",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 2,
+      "battery_remaining_h": 1.5
+    },
+    {
+      "alarm_id": "ALM-S01-007",
+      "site_id": "SUM-MHL-001",
+      "fault": "POWER_SITE_DOWN",
+      "raised_min": 3
+    },
+    {
+      "alarm_id": "ALM-S01-008",
+      "site_id": "SUM-MTB-001",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 3,
+      "battery_remaining_h": 2.5
+    },
+    {
+      "alarm_id": "ALM-S01-009",
+      "site_id": "SUM-RSA-001",
+      "fault": "MAINS_FAILURE",
+      "raised_min": 4,
+      "battery_remaining_h": 0.8
+    },
+    {
+      "alarm_id": "ALM-S01-010",
+      "site_id": "SUM-KNO-001",
+      "fault": "RRU_FAULT",
+      "raised_min": 5
+    },
+    {
+      "alarm_id": "ALM-S01-011",
+      "site_id": "SUM-BLW-001",
+      "fault": "MW_LINK_DOWN",
+      "raised_min": 6
+    },
+    {
+      "alarm_id": "ALM-S01-012",
+      "site_id": "SUM-BNJ-002",
+      "fault": "BBU_HANG",
+      "raised_min": 7
+    },
+    {
+      "alarm_id": "ALM-S01-013",
+      "site_id": "SUM-TBG-001",
+      "fault": "POWER_SITE_DOWN",
+      "raised_min": 8
+    },
+    {
+      "alarm_id": "ALM-S01-014",
+      "site_id": "SUM-PMS-002",
+      "fault": "VSWR_DEGRADED",
+      "raised_min": 9
+    },
+    {
+      "alarm_id": "ALM-S01-015",
+      "site_id": "SUM-PRP-001",
+      "fault": "POWER_SITE_DOWN",
+      "raised_min": 10
+    },
+    {
+      "alarm_id": "ALM-S01-016",
+      "site_id": "SUM-SBL-001",
+      "fault": "POWER_SITE_DOWN",
+      "raised_min": 11,
+      "note": "Landslide area"
+    }
+  ],
+  "injections": [
+    {
+      "injection_id": "INJ-S01-A",
+      "at_min": 50,
+      "title": "Kualanamu airport site 2 loses mains power (40 min battery left)",
+      "alarms": [
+        {
+          "alarm_id": "ALM-S01-900",
+          "site_id": "SUM-KNO-002",
+          "fault": "MAINS_FAILURE",
+          "raised_min": 50,
+          "battery_remaining_h": 0.67
+        }
+      ]
+    },
+    {
+      "injection_id": "INJ-S01-B",
+      "at_min": 80,
+      "title": "Governor's office (Kantor Gubernur Sumut) site microwave link down",
+      "alarms": [
+        {
+          "alarm_id": "ALM-S01-901",
+          "site_id": "SUM-MKS-001",
+          "fault": "MW_LINK_DOWN",
+          "raised_min": 80
+        }
+      ]
+    }
+  ]
+}

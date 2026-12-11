@@ -1,0 +1,76 @@
+{
+  "FIBER_CUT": {
+    "domain": "transmission",
+    "repair_h": 3.0,
+    "impact": 1.0,
+    "remote_fixable": false,
+    "label": "Fiber cut (transport link LOS)",
+    "sop": "SOP-TX-002",
+    "note": "If the site is a transmission hub, every downstream site is isolated until the fiber is spliced."
+  },
+  "MW_LINK_DOWN": {
+    "domain": "transmission",
+    "repair_h": 1.5,
+    "impact": 1.0,
+    "remote_fixable": false,
+    "label": "Microwave link down",
+    "sop": "SOP-TX-003",
+    "note": "Usually antenna misalignment or ODU failure after wind/rain."
+  },
+  "MAINS_FAILURE": {
+    "domain": "power",
+    "repair_h": 0.75,
+    "impact": 1.0,
+    "remote_fixable": false,
+    "label": "Mains (PLN) power failure - running on battery",
+    "sop": "SOP-PWR-001",
+    "note": "Site stays up on battery; it goes down when the battery is depleted. A genset that arrives before depletion prevents the outage.",
+    "battery_backed": true
+  },
+  "POWER_SITE_DOWN": {
+    "domain": "power",
+    "repair_h": 1.0,
+    "impact": 1.0,
+    "remote_fixable": false,
+    "label": "Site down - battery depleted",
+    "sop": "SOP-PWR-001",
+    "note": "Mobile genset deployment required."
+  },
+  "RRU_FAULT": {
+    "domain": "ran",
+    "repair_h": 1.5,
+    "impact": 0.33,
+    "remote_fixable": false,
+    "label": "RRU hardware fault (one sector down)",
+    "sop": "SOP-RAN-004",
+    "note": "One of three sectors is off air; neighbours partly cover."
+  },
+  "BBU_HANG": {
+    "domain": "ran",
+    "repair_h": 1.0,
+    "impact": 1.0,
+    "remote_fixable": true,
+    "remote_h": 0.25,
+    "label": "BBU software hang",
+    "sop": "SOP-RAN-005",
+    "note": "Try a remote reset from the NOC first; dispatch only if the reset fails."
+  },
+  "VSWR_DEGRADED": {
+    "domain": "ran",
+    "repair_h": 1.25,
+    "impact": 0.4,
+    "remote_fixable": false,
+    "label": "High VSWR - degraded cell",
+    "sop": "SOP-RAN-004",
+    "note": "Feeder/connector water ingress; capacity degraded, not fully down."
+  },
+  "SITE_ISOLATED": {
+    "domain": "symptom",
+    "repair_h": 0.0,
+    "impact": 1.0,
+    "remote_fixable": false,
+    "label": "Site isolated (S1/backhaul down) - symptom",
+    "sop": "SOP-TX-002",
+    "note": "Symptom alarm. Root cause is upstream (hub transmission). Fixing the hub restores this site."
+  }
+}
