@@ -2,6 +2,11 @@
   "currency": "IDR",
   "revenue_per_gb_idr": 6500,
   "arpu_month_idr": 55000,
+  "segment_arpu_month_idr": {
+    "HVC": 150000,
+    "MVC": 55000,
+    "LVC": 22000
+  },
   "customer_lifetime_months": 12,
   "subscribers_per_daily_gb": 5.0,
   "churn_prob_per_outage_hour_base": 0.0001,
@@ -53,7 +58,7 @@
   "notes": [
     "All numbers are synthetic lab assumptions, not operator data.",
     "Revenue at risk = hourly traffic (GB) x revenue per GB x impact x (1 - neighbour coverage).",
-    "Churn exposure per outage hour = affected subscribers x churn probability x ARPU x lifetime months.",
+    "Churn exposure per outage hour = affected subscribers per segment (HVC/MVC/LVC) x churn probability x segment ARPU (IDR 150k / 55k / 22k per month) x lifetime months.",
     "SLA exposure per outage hour = enterprise customers x penalty per enterprise per hour.",
     "Critical sites (hospital, airport, government) add a policy penalty per outage hour so they are never starved; it steers the plan but is not counted as money lost.",
     "Priority score = 60% business impact score + 40% field efficiency score (impact per hour of travel + repair), discounted for sites still running on battery.",

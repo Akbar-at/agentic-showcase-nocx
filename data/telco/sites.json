@@ -15,6 +15,11 @@
     "neighbor_coverage": 0.19,
     "battery_backup_h": 3.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": true,
@@ -40,6 +45,11 @@
     "neighbor_coverage": 0.37,
     "battery_backup_h": 3.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -61,6 +71,11 @@
     "neighbor_coverage": 0.16,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -82,6 +97,11 @@
     "neighbor_coverage": 0.34,
     "battery_backup_h": 3.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": true,
@@ -108,6 +128,11 @@
     "neighbor_coverage": 0.27,
     "battery_backup_h": 2.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -129,6 +154,11 @@
     "neighbor_coverage": 0.25,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -150,6 +180,11 @@
     "neighbor_coverage": 0.39,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -171,6 +206,11 @@
     "neighbor_coverage": 0.32,
     "battery_backup_h": 2.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -192,6 +232,11 @@
     "neighbor_coverage": 0.36,
     "battery_backup_h": 3.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.15,
+      "MVC": 0.4,
+      "LVC": 0.45
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -213,6 +258,11 @@
     "neighbor_coverage": 0.4,
     "battery_backup_h": 2.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.15,
+      "MVC": 0.4,
+      "LVC": 0.45
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -234,6 +284,11 @@
     "neighbor_coverage": 0.36,
     "battery_backup_h": 6.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -255,6 +310,11 @@
     "neighbor_coverage": 0.42,
     "battery_backup_h": 6.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -276,6 +336,11 @@
     "neighbor_coverage": 0.36,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": true,
@@ -301,6 +366,11 @@
     "neighbor_coverage": 0.4,
     "battery_backup_h": 2.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -322,6 +392,11 @@
     "neighbor_coverage": 0.16,
     "battery_backup_h": 3.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -343,6 +418,11 @@
     "neighbor_coverage": 0.34,
     "battery_backup_h": 3.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -364,6 +444,11 @@
     "neighbor_coverage": 0.22,
     "battery_backup_h": 2.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -385,6 +470,11 @@
     "neighbor_coverage": 0.39,
     "battery_backup_h": 6.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -406,6 +496,11 @@
     "neighbor_coverage": 0.16,
     "battery_backup_h": 6.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.18,
+      "MVC": 0.42,
+      "LVC": 0.4
+    },
     "vip": false,
     "critical": "Hospital (RS Pondok Indah)",
     "is_hub": false,
@@ -427,6 +522,11 @@
     "neighbor_coverage": 0.39,
     "battery_backup_h": 3.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -448,6 +548,11 @@
     "neighbor_coverage": 0.37,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -469,6 +574,11 @@
     "neighbor_coverage": 0.35,
     "battery_backup_h": 6.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -490,6 +600,11 @@
     "neighbor_coverage": 0.26,
     "battery_backup_h": 3.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -511,6 +626,11 @@
     "neighbor_coverage": 0.34,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.15,
+      "MVC": 0.4,
+      "LVC": 0.45
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -532,6 +652,11 @@
     "neighbor_coverage": 0.32,
     "battery_backup_h": 6.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.15,
+      "MVC": 0.4,
+      "LVC": 0.45
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -553,6 +678,11 @@
     "neighbor_coverage": 0.32,
     "battery_backup_h": 6.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -574,6 +704,11 @@
     "neighbor_coverage": 0.19,
     "battery_backup_h": 3.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -595,6 +730,11 @@
     "neighbor_coverage": 0.39,
     "battery_backup_h": 2.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": true,
@@ -622,6 +762,11 @@
     "neighbor_coverage": 0.25,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -643,6 +788,11 @@
     "neighbor_coverage": 0.35,
     "battery_backup_h": 2.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -664,6 +814,11 @@
     "neighbor_coverage": 0.3,
     "battery_backup_h": 3.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -685,6 +840,11 @@
     "neighbor_coverage": 0.33,
     "battery_backup_h": 4.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.15,
+      "MVC": 0.4,
+      "LVC": 0.45
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -706,6 +866,11 @@
     "neighbor_coverage": 0.35,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -727,6 +892,11 @@
     "neighbor_coverage": 0.26,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.4,
+      "MVC": 0.4,
+      "LVC": 0.2
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -748,6 +918,11 @@
     "neighbor_coverage": 0.18,
     "battery_backup_h": 6.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.4,
+      "MVC": 0.4,
+      "LVC": 0.2
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -769,6 +944,11 @@
     "neighbor_coverage": 0.17,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.4,
+      "MVC": 0.4,
+      "LVC": 0.2
+    },
     "vip": true,
     "critical": "Government district (Medan Merdeka)",
     "is_hub": false,
@@ -790,6 +970,11 @@
     "neighbor_coverage": 0.44,
     "battery_backup_h": 2.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.4,
+      "MVC": 0.4,
+      "LVC": 0.2
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -811,6 +996,11 @@
     "neighbor_coverage": 0.24,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.18,
+      "MVC": 0.42,
+      "LVC": 0.4
+    },
     "vip": false,
     "critical": "Hospital (RSCM)",
     "is_hub": false,
@@ -832,6 +1022,11 @@
     "neighbor_coverage": 0.33,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -853,6 +1048,11 @@
     "neighbor_coverage": 0.44,
     "battery_backup_h": 4.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.08,
+      "MVC": 0.32,
+      "LVC": 0.6
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -874,6 +1074,11 @@
     "neighbor_coverage": 0.25,
     "battery_backup_h": 4.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.15,
+      "MVC": 0.4,
+      "LVC": 0.45
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -895,6 +1100,11 @@
     "neighbor_coverage": 0.29,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.45,
+      "MVC": 0.4,
+      "LVC": 0.15
+    },
     "vip": false,
     "critical": "Airport (Halim Perdanakusuma)",
     "is_hub": false,
@@ -916,6 +1126,11 @@
     "neighbor_coverage": 0.25,
     "battery_backup_h": 4.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -937,6 +1152,11 @@
     "neighbor_coverage": 0.23,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.2,
+      "MVC": 0.45,
+      "LVC": 0.35
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -958,6 +1178,11 @@
     "neighbor_coverage": 0.34,
     "battery_backup_h": 3.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.2,
+      "MVC": 0.45,
+      "LVC": 0.35
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -979,6 +1204,11 @@
     "neighbor_coverage": 0.24,
     "battery_backup_h": 4.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": true,
@@ -1004,6 +1234,11 @@
     "neighbor_coverage": 0.36,
     "battery_backup_h": 4.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1025,6 +1260,11 @@
     "neighbor_coverage": 0.38,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1046,6 +1286,11 @@
     "neighbor_coverage": 0.17,
     "battery_backup_h": 6.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.2,
+      "MVC": 0.45,
+      "LVC": 0.35
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1067,6 +1312,11 @@
     "neighbor_coverage": 0.35,
     "battery_backup_h": 3.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.2,
+      "MVC": 0.45,
+      "LVC": 0.35
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1088,6 +1338,11 @@
     "neighbor_coverage": 0.35,
     "battery_backup_h": 4.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -1109,6 +1364,11 @@
     "neighbor_coverage": 0.25,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -1130,6 +1390,11 @@
     "neighbor_coverage": 0.27,
     "battery_backup_h": 6.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1151,6 +1416,11 @@
     "neighbor_coverage": 0.31,
     "battery_backup_h": 2.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1172,6 +1442,11 @@
     "neighbor_coverage": 0.37,
     "battery_backup_h": 2.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -1193,6 +1468,11 @@
     "neighbor_coverage": 0.16,
     "battery_backup_h": 6.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -1214,6 +1494,11 @@
     "neighbor_coverage": 0.43,
     "battery_backup_h": 3.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.15,
+      "MVC": 0.4,
+      "LVC": 0.45
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1235,6 +1520,11 @@
     "neighbor_coverage": 0.25,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1256,6 +1546,11 @@
     "neighbor_coverage": 0.31,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.08,
+      "MVC": 0.32,
+      "LVC": 0.6
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1277,6 +1572,11 @@
     "neighbor_coverage": 0.41,
     "battery_backup_h": 3.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1298,6 +1598,11 @@
     "neighbor_coverage": 0.29,
     "battery_backup_h": 3.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1319,6 +1624,11 @@
     "neighbor_coverage": 0.35,
     "battery_backup_h": 4.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1340,6 +1650,11 @@
     "neighbor_coverage": 0.42,
     "battery_backup_h": 2.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.45,
+      "MVC": 0.4,
+      "LVC": 0.15
+    },
     "vip": true,
     "critical": "Airport (Soekarno-Hatta)",
     "is_hub": false,
@@ -1361,6 +1676,11 @@
     "neighbor_coverage": 0.18,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.45,
+      "MVC": 0.4,
+      "LVC": 0.15
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -1382,6 +1702,11 @@
     "neighbor_coverage": 0.18,
     "battery_backup_h": 6.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": true,
@@ -1412,6 +1737,11 @@
     "neighbor_coverage": 0.23,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1433,6 +1763,11 @@
     "neighbor_coverage": 0.15,
     "battery_backup_h": 3.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1454,6 +1789,11 @@
     "neighbor_coverage": 0.17,
     "battery_backup_h": 4.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1475,6 +1815,11 @@
     "neighbor_coverage": 0.16,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1496,6 +1841,11 @@
     "neighbor_coverage": 0.16,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1517,6 +1867,11 @@
     "neighbor_coverage": 0.12,
     "battery_backup_h": 2.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.35,
+      "MVC": 0.45,
+      "LVC": 0.2
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1538,6 +1893,11 @@
     "neighbor_coverage": 0.24,
     "battery_backup_h": 6.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.4,
+      "MVC": 0.4,
+      "LVC": 0.2
+    },
     "vip": true,
     "critical": "Government (Governor's office)",
     "is_hub": false,
@@ -1559,6 +1919,11 @@
     "neighbor_coverage": 0.12,
     "battery_backup_h": 3.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.08,
+      "MVC": 0.32,
+      "LVC": 0.6
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1580,6 +1945,11 @@
     "neighbor_coverage": 0.15,
     "battery_backup_h": 4.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.18,
+      "MVC": 0.42,
+      "LVC": 0.4
+    },
     "vip": false,
     "critical": "Hospital (RSUP H. Adam Malik)",
     "is_hub": false,
@@ -1601,6 +1971,11 @@
     "neighbor_coverage": 0.12,
     "battery_backup_h": 6.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1622,6 +1997,11 @@
     "neighbor_coverage": 0.15,
     "battery_backup_h": 3.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1643,6 +2023,11 @@
     "neighbor_coverage": 0.14,
     "battery_backup_h": 3.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1664,6 +2049,11 @@
     "neighbor_coverage": 0.17,
     "battery_backup_h": 2.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1685,6 +2075,11 @@
     "neighbor_coverage": 0.1,
     "battery_backup_h": 4.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1706,6 +2101,11 @@
     "neighbor_coverage": 0.21,
     "battery_backup_h": 4.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.15,
+      "MVC": 0.4,
+      "LVC": 0.45
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1727,6 +2127,11 @@
     "neighbor_coverage": 0.19,
     "battery_backup_h": 3.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.2,
+      "MVC": 0.45,
+      "LVC": 0.35
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1748,6 +2153,11 @@
     "neighbor_coverage": 0.14,
     "battery_backup_h": 6.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -1769,6 +2179,11 @@
     "neighbor_coverage": 0.15,
     "battery_backup_h": 4.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1790,6 +2205,11 @@
     "neighbor_coverage": 0.26,
     "battery_backup_h": 4.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1811,6 +2231,11 @@
     "neighbor_coverage": 0.16,
     "battery_backup_h": 2.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": true,
@@ -1836,6 +2261,11 @@
     "neighbor_coverage": 0.15,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1857,6 +2287,11 @@
     "neighbor_coverage": 0.26,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1878,6 +2313,11 @@
     "neighbor_coverage": 0.13,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.45,
+      "MVC": 0.4,
+      "LVC": 0.15
+    },
     "vip": true,
     "critical": "Airport (Kualanamu International)",
     "is_hub": false,
@@ -1899,6 +2339,11 @@
     "neighbor_coverage": 0.25,
     "battery_backup_h": 4.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.45,
+      "MVC": 0.4,
+      "LVC": 0.15
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -1920,6 +2365,11 @@
     "neighbor_coverage": 0.15,
     "battery_backup_h": 3.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": true,
@@ -1946,6 +2396,11 @@
     "neighbor_coverage": 0.14,
     "battery_backup_h": 3.0,
     "outages_30d": 3,
+    "segments": {
+      "HVC": 0.15,
+      "MVC": 0.4,
+      "LVC": 0.45
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -1967,6 +2422,11 @@
     "neighbor_coverage": 0.22,
     "battery_backup_h": 6.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,
@@ -1988,6 +2448,11 @@
     "neighbor_coverage": 0.27,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -2009,6 +2474,11 @@
     "neighbor_coverage": 0.12,
     "battery_backup_h": 4.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": true,
@@ -2033,6 +2503,11 @@
     "neighbor_coverage": 0.12,
     "battery_backup_h": 3.0,
     "outages_30d": 2,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -2054,6 +2529,11 @@
     "neighbor_coverage": 0.22,
     "battery_backup_h": 2.0,
     "outages_30d": 0,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": true,
@@ -2079,6 +2559,11 @@
     "neighbor_coverage": 0.13,
     "battery_backup_h": 3.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.12,
+      "MVC": 0.38,
+      "LVC": 0.5
+    },
     "vip": false,
     "critical": null,
     "is_hub": false,
@@ -2100,6 +2585,11 @@
     "neighbor_coverage": 0.25,
     "battery_backup_h": 2.0,
     "outages_30d": 1,
+    "segments": {
+      "HVC": 0.25,
+      "MVC": 0.45,
+      "LVC": 0.3
+    },
     "vip": true,
     "critical": null,
     "is_hub": false,

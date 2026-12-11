@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STEVIA Architecture</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231f3a5f'/%3E%3Cpath d='M11 5.2C10.2 4.4 9.2 4 8 4 6.3 4 5 4.9 5 6.1c0 2.8 6 1.5 6 4 0 1.2-1.3 1.9-3 1.9-1.3 0-2.4-.5-3.1-1.3' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f4f5f7; --surface: #fff; --surface-2: #f8f9fa; --line: #dfe3e8; --line-strong: #c8ced6;
+  --text: #1c2530; --text-2: #4a5563; --muted: #6b7684; --accent: #1f3a5f; --accent-2: #2b5283;
+  --good: #2e7d4f; --warn: #b8691b; --warn-bg: #fff6e5; --radius: 4px;
+  --c-ui: #2f5d8a; --c-agent: #1f3a5f; --c-skill: #6b4c9a; --c-tool: #2e7d4f; --c-mcp: #b8691b;
+  --c-rag: #8a5a2b; --c-sub: #5f6b7a; --c-engine: #b03a2e; --c-data: #4a5563;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent-2); }
+code, .mono { font-family: var(--mono); font-size: 12px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-name { font-weight: 700; letter-spacing: .04em; color: var(--accent); font-size: 15px; }
+.brand-sep { width: 1px; height: 16px; background: var(--line-strong); }
+.brand-title { color: var(--text-2); }
+.back { height: 30px; line-height: 28px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); text-decoration: none; }
+.back:hover { background: var(--surface-2); }
+main { max-width: 1280px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 20px; margin: 4px 0 2px; }
+h2 { font-size: 15px; margin: 28px 0 10px; }
+.lede { color: var(--text-2); margin: 0 0 6px; max-width: 900px; }
+.principle { margin: 12px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: #eef3f9; max-width: 900px; }
+
+/* ---------- Diagram ---------- */
+.diagram { display: flex; flex-direction: column; align-items: stretch; }
+.layer { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px 14px 12px 14px; border-top: 3px solid var(--lc, var(--accent)); }
+.layer-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.layer-title { font-weight: 600; font-size: 14px; }
+.layer-path { color: var(--muted); font: 11px var(--mono); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line-strong); border-radius: 3px; padding: 1px 7px; font-size: 12px; background: var(--surface-2); white-space: nowrap; }
+.chip b { font-weight: 600; }
+.chip.k { border-color: var(--lc); color: var(--lc); background: #fff; font-weight: 600; }
+.row2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; }
+.users { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.user { background: var(--surface); border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 8px 12px; text-align: center; color: var(--text-2); }
+.connector { display: flex; justify-content: center; align-items: center; gap: 10px; height: 34px; color: var(--muted); font-size: 11px; }
+.connector .line { width: 2px; height: 100%; background: var(--line-strong); position: relative; }
+.connector .line::after { content: ""; position: absolute; bottom: -1px; left: -4px; border: 5px solid transparent; border-top-color: var(--line-strong); border-bottom: 0; }
+.connector.split { justify-content: space-around; }
+.connector.split > div { display: flex; align-items: center; gap: 8px; height: 100%; }
+.cols { list-style: none; margin: 0; padding: 0; }
+.cols li { padding: 2px 0; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 12px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+
+.capabilities { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.cap { border: 1px solid var(--line); border-top: 3px solid var(--cc); border-radius: var(--radius); background: var(--surface-2); padding: 8px 10px; min-width: 0; }
+.cap h3 { margin: 0; font-size: 13px; color: var(--cc); }
+.cap .how { color: var(--muted); font-size: 11px; margin: 1px 0 6px; }
+.cap ul { margin: 0; padding: 0; list-style: none; }
+.cap li { font: 11.5px/1.55 var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.cap li.gate::after { content: " approval"; font: 600 9px var(--font); color: var(--warn); border: 1px solid #e3b25a; background: var(--warn-bg);
+  border-radius: 3px; padding: 0 3px; margin-left: 4px; vertical-align: 1px; }
+.cap li.sub { font-family: var(--font); color: var(--muted); font-size: 11px; }
+.hitl { margin-top: 12px; display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid #e3b25a;
+  border-left-width: 3px; background: var(--warn-bg); border-radius: var(--radius); }
+.hitl b { white-space: nowrap; }
+
+.engine-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.step { border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 9px; background: var(--surface-2); }
+.step .n { display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 50%;
+  background: var(--c-engine); color: #fff; font-size: 11px; font-weight: 600; margin-right: 4px; }
+.step b { font-size: 12.5px; }
+.step p { margin: 4px 0 0; font-size: 12px; color: var(--text-2); }
+
+/* ---------- Loop ---------- */
+.loop { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.ls { padding: 10px 10px 12px; border-left: 1px solid var(--line); position: relative; min-width: 0; }
+.ls:first-child { border-left: 0; }
+.ls .tag { display: inline-block; font: 600 10px var(--font); letter-spacing: .04em; color: #fff; background: var(--tc); border-radius: 3px; padding: 0 5px; }
+.ls .num { color: var(--muted); font-size: 11px; margin-left: 4px; }
+.ls p { margin: 6px 0 0; font-size: 12px; }
+.ls code { font-size: 11px; overflow-wrap: anywhere; }
+.ls.pause { background: var(--warn-bg); }
+
+/* ---------- Table ---------- */
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; background: var(--surface-2); }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--text-2); font-size: 12px; margin: 0 0 10px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--c); margin-right: 5px; vertical-align: -1px; }
+footer { color: var(--muted); font-size: 12px; margin: 28px 0 8px; }
+
+@media (max-width: 1000px) {
+  .row2, .users { grid-template-columns: 1fr; }
+  .capabilities { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .engine-steps { grid-template-columns: 1fr 1fr; }
+  .loop { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ls:nth-child(3n+1) { border-left: 0; }
+  .ls:nth-child(n+4) { border-top: 1px solid var(--line); }
+  .connector.split { justify-content: center; }
+}
+@media (max-width: 560px) {
+  main { padding: 12px; }
+  .capabilities, .engine-steps { grid-template-columns: 1fr; }
+  .loop { grid-template-columns: 1fr; }
+  .ls { border-left: 0; border-top: 1px solid var(--line); }
+  .ls:first-child { border-top: 0; }
+  .brand-title, .brand-sep { display: none; }
+  .chip { white-space: normal; }
+  .layer-path { overflow-wrap: anywhere; }
+  .kv { grid-template-columns: 1fr; }
+  .kv dd { margin-bottom: 4px; overflow-wrap: anywhere; }
+  table { display: block; overflow-x: auto; font-size: 12px; }
+  td:first-child { white-space: normal; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="brand-name">STEVIA</span><span class="brand-sep"></span>
+    <span class="brand-title">Architecture (detailed)</span>
+  </div>
+  <a class="back" href="/arch">Simple view</a> <a class="back" href="/">Back to console</a>
+</header>
+
+<main>
+  <h1>STEVIA architecture</h1>
+  <p class="lede">Smart Telecom Event &amp; Value Impact Agent — the Financial Agent baseline (LangChain DeepAgents) extended with
+    telecom Skills, native Tools, an MCP server, RAG and a deterministic prioritization engine, operated from a map console.</p>
+  <p class="principle"><b>Design principle:</b> the LLM never computes the ranking. It plans, chooses tools and explains;
+    the engine does the math (reproducible); a human approves every action on the network or the field teams.</p>
+
+  <h2>System layers</h2>
+  <div class="legend">
+    <span style="--c: var(--c-ui)">Interface</span><span style="--c: var(--c-agent)">Agent core</span>
+    <span style="--c: var(--c-skill)">Skills</span><span style="--c: var(--c-tool)">Native tools</span>
+    <span style="--c: var(--c-mcp)">MCP</span><span style="--c: var(--c-rag)">RAG</span>
+    <span style="--c: var(--c-sub)">Subagents</span><span style="--c: var(--c-engine)">Engine</span>
+    <span style="--c: var(--c-data)">Data</span>
+  </div>
+
+  <div class="diagram">
+    <div class="users">
+      <div class="user">NOC operator — browser</div>
+      <div class="user">Engineer — terminal</div>
+    </div>
+    <div class="connector split"><div><span class="line"></span>HTTPS · Basic auth · SSE</div><div><span class="line"></span>stdin / stdout</div></div>
+
+    <div class="row2">
+      <section class="layer" style="--lc: var(--c-ui)">
+        <div class="layer-head"><span class="layer-title">STEVIA console</span><span class="layer-path">console/</span></div>
+        <dl class="kv">
+          <dt>Front end</dt><dd>HTML, CSS, vanilla JS · Leaflet 1.9 + OpenStreetMap · Chart.js 4.4 · marked + DOMPurify</dd>
+          <dt>Back end</dt><dd>FastAPI + Uvicorn · HTTP Basic login · Server-Sent Events</dd>
+          <dt>API</dt><dd><code>/api/plan</code> <code>/compare</code> <code>/inject</code> <code>/advance</code> <code>/dispatch</code> <code>/restore</code></dd>
+          <dt>Agent bridge</dt><dd>AgentHost thread · <code>/api/agent/chat</code> → <code>/stream</code> (SSE) → <code>/approve</code></dd>
+          <dt>Views</dt><dd>Map with P1–P4, hubs, FME offices, team routes · fix list · bottom line · agent chat · brief · weights</dd>
+        </dl>
+      </section>
+      <section class="layer" style="--lc: var(--c-ui)">
+        <div class="layer-head"><span class="layer-title">CLI</span><span class="layer-path">main.py · repl/</span></div>
+        <dl class="kv">
+          <dt>Modes</dt><dd><code>-r "prompt"</code> single turn · <code>-i</code> interactive · <code>-c</code> named conversation</dd>
+          <dt>Streaming</dt><dd>LangGraph stream processor, tool-call display</dd>
+          <dt>Approvals</dt><dd>Terminal prompt with timeout</dd>
+        </dl>
+      </section>
+    </div>
+    <div class="connector"><span class="line"></span>chat turns (same agent graph)</div>
+
+    <section class="layer" style="--lc: var(--c-agent)">
+      <div class="layer-head"><span class="layer-title">Agent core — LangChain DeepAgents 0.3.6 on LangGraph 1.0</span><span class="layer-path">src/Financial_Agent/core/agent.py</span></div>
+      <div class="chips">
+        <span class="chip k">create_deep_agent()</span>
+        <span class="chip"><b>LLM</b> DeepSeek Flash via Tencent Cloud TokenHub (OpenAI-compatible, ChatOpenAI)</span>
+        <span class="chip"><b>State</b> MemorySaver checkpointer · InMemoryStore</span>
+        <span class="chip"><b>Prompt</b> STEVIA identity + skill index + MCP catalogue</span>
+        <span class="chip"><b>Planning</b> write_todos</span>
+        <span class="chip"><b>Virtual FS</b> ls · read_file · write_file · edit_file · glob · grep</span>
+        <span class="chip"><b>Delegation</b> task → subagents</span>
+        <span class="chip"><b>HITL</b> interrupt_on approval gates</span>
+      </div>
+
+      <div class="capabilities">
+        <div class="cap" style="--cc: var(--c-skill)">
+          <h3>Skills</h3>
+          <div class="how">SKILL.md playbooks · name + description in the prompt, full body read on demand</div>
+          <ul>
+            <li>incident-triage</li>
+            <li>incident-site-prioritization</li>
+            <li>field-dispatch-brief</li>
+            <li>incident-bottom-line-report</li>
+            <li class="sub">+ 8 baseline finance / meta skills</li>
+          </ul>
+        </div>
+        <div class="cap" style="--cc: var(--c-tool)">
+          <h3>Native tools</h3>
+          <div class="how">LangChain @tool · auto-discovered in tools.py</div>
+          <ul>
+            <li>prioritize_incident_sites</li>
+            <li>compare_dispatch_strategies</li>
+            <li>search_noc_knowledge</li>
+            <li>get_incident_status</li>
+            <li class="gate">remote_reset_site</li>
+            <li class="gate">dispatch_field_teams</li>
+            <li class="gate">mark_site_restored</li>
+          </ul>
+        </div>
+        <div class="cap" style="--cc: var(--c-mcp)">
+          <h3>MCP</h3>
+          <div class="how">langchain-mcp-adapters client · stdio · FastMCP server <code>telco_noc</code> (simulated OSS/NMS)</div>
+          <ul>
+            <li>list_active_incidents</li>
+            <li>get_incident_alarms</li>
+            <li>get_site_info</li>
+            <li>get_site_kpis</li>
+            <li>get_hub_topology</li>
+            <li class="sub">resource noc://network-summary · prompt instruction_manual · + yahoo_finance server</li>
+          </ul>
+        </div>
+        <div class="cap" style="--cc: var(--c-rag)">
+          <h3>RAG</h3>
+          <div class="how">BM25 retriever · section chunks · doc-ID boost · answers cite doc IDs</div>
+          <ul>
+            <li>SOP-PWR-001 genset</li>
+            <li>SOP-TX-002 / 003</li>
+            <li>SOP-RAN-004 / 005</li>
+            <li>POL-PRI-001 priority</li>
+            <li>POL-SLA-002 SLA</li>
+            <li>GUIDE-CHURN-003</li>
+            <li>GUIDE-FLD-004 / 005</li>
+            <li class="sub">+ REF-3GPP alarm summary · 11 docs</li>
+          </ul>
+        </div>
+        <div class="cap" style="--cc: var(--c-sub)">
+          <h3>Subagents</h3>
+          <div class="how">DeepAgents task tool · isolated context (baseline)</div>
+          <ul>
+            <li>writer-agent</li>
+            <li>tool-writer-agent</li>
+            <li>image-generator-agent</li>
+            <li class="sub">Seedream image model on TokenHub</li>
+          </ul>
+        </div>
+      </div>
+      <div class="hitl"><b>Human in the loop</b><span>Calls to gated tools pause the graph (<code>__interrupt__</code>). The console shows an Approve / Reject card, the CLI prompts in the terminal; the graph resumes with <code>Command(resume=decisions)</code>.</span></div>
+    </section>
+    <div class="connector split"><div><span class="line"></span>tools call the engine</div><div><span class="line"></span>MCP server reads data</div><div><span class="line"></span>console calls the engine directly</div></div>
+
+    <section class="layer" style="--lc: var(--c-engine)">
+      <div class="layer-head"><span class="layer-title">Deterministic engine — pure Python</span><span class="layer-path">src/Financial_Agent/telco/ · engine.py · operations.py · data.py · rag.py</span></div>
+      <div class="engine-steps">
+        <div class="step"><span class="n">1</span><b>Correlate</b><p>Alarms → fix tasks. A hub fault carries its isolated downstream sites (root cause).</p></div>
+        <div class="step"><span class="n">2</span><b>Impact / hour</b><p>Revenue at risk (traffic at that hour × uncovered) + churn (repeat failures) + enterprise SLA + critical-site penalty, in IDR.</p></div>
+        <div class="step"><span class="n">3</span><b>Route</b><p>Capability match, greedy value-per-hour, local search, multi-start. Distance via regional speed and road factor.</p></div>
+        <div class="step"><span class="n">4</span><b>Priority scale</b><p>P1–P4 = 60% impact + 40% field efficiency, discounted while on battery; critical sites forced P1.</p></div>
+        <div class="step"><span class="n">5</span><b>Prove</b><p>Same incident simulated with FIFO, nearest-first and traffic-only; IDR, subscriber-hours, critical hours, km.</p></div>
+      </div>
+      <div class="chips" style="margin-top:10px">
+        <span class="chip"><b>operations.py</b> dispatch commit · remote reset · restore · inject alarm · advance clock · re-plan with locked in-progress jobs</span>
+      </div>
+    </section>
+    <div class="connector"><span class="line"></span>read / write</div>
+
+    <section class="layer" style="--lc: var(--c-data)">
+      <div class="layer-head"><span class="layer-title">Data and state — synthetic JSON</span><span class="layer-path">data/telco/ · workspaces/telco/ · memories/</span></div>
+      <div class="chips">
+        <span class="chip"><b>Sites</b> 98 (Jakarta 64 · North Sumatra 34) · 10 hubs</span>
+        <span class="chip"><b>FME offices</b> 7 · <b>Teams</b> 9 with capabilities</span>
+        <span class="chip"><b>Incidents</b> 3 + scripted new alarms</span>
+        <span class="chip"><b>Fault catalog</b> · IDR assumptions · regional travel parameters</span>
+        <span class="chip"><b>Knowledge</b> 11 markdown docs</span>
+        <span class="chip"><b>State</b> clock · restored · dispatch · plans</span>
+        <span class="chip"><b>Outputs</b> briefs · work orders (/workspace/)</span>
+        <span class="chip"><b>Memory</b> tool notes · conversation history (/memories/)</span>
+        <span class="chip"><b>Generator</b> scripts/generate_telco_dataset.py</span>
+      </div>
+    </section>
+  </div>
+
+  <h2>Agentic loop for one incident</h2>
+  <div class="loop">
+    <div class="ls"><span class="tag" style="--tc: var(--c-agent)">PLAN</span><span class="num">1</span><p><code>write_todos</code> breaks the request into steps</p></div>
+    <div class="ls"><span class="tag" style="--tc: var(--c-skill)">SKILL</span><span class="num">2</span><p>Reads <code>incident-site-prioritization</code> and <code>incident-triage</code></p></div>
+    <div class="ls"><span class="tag" style="--tc: var(--c-mcp)">MCP</span><span class="num">3</span><p>Alarms, hub topology and site KPIs from <code>telco_noc</code></p></div>
+    <div class="ls"><span class="tag" style="--tc: var(--c-rag)">RAG</span><span class="num">4</span><p>SOPs and policy, cited as <code>SOP-TX-002</code>, <code>POL-PRI-001</code></p></div>
+    <div class="ls"><span class="tag" style="--tc: var(--c-tool)">TOOL</span><span class="num">5</span><p><code>prioritize_incident_sites</code> → P1–P4 list and FME routes, saved to the map</p></div>
+    <div class="ls"><span class="tag" style="--tc: var(--c-tool)">TOOL</span><span class="num">6</span><p><code>compare_dispatch_strategies</code> → bottom line in IDR</p></div>
+    <div class="ls pause"><span class="tag" style="--tc: var(--warn)">APPROVE</span><span class="num">7</span><p>Remote reset and dispatch pause for the operator</p></div>
+    <div class="ls"><span class="tag" style="--tc: var(--c-data)">WRITE</span><span class="num">8</span><p>Brief and work orders to <code>/workspace/telco/</code></p></div>
+    <div class="ls"><span class="tag" style="--tc: var(--c-agent)">ADAPT</span><span class="num">9</span><p>New alarm or restored site → re-plan; teams on site stay locked</p></div>
+  </div>
+
+  <h2>Tech stack</h2>
+  <table>
+    <thead><tr><th>Layer</th><th>Technology</th><th>Role in STEVIA</th></tr></thead>
+    <tbody>
+      <tr><td>LLM</td><td>DeepSeek Flash on Tencent Cloud TokenHub</td><td>Reasoning, tool selection, explanations (OpenAI-compatible API)</td></tr>
+      <tr><td>Agent framework</td><td>LangChain DeepAgents 0.3.6 · LangGraph 1.0 · langchain-openai</td><td>Agent graph, planning, virtual filesystem, subagents, interrupts</td></tr>
+      <tr><td>Skills</td><td>Markdown SKILL.md (4 telco + 8 baseline)</td><td>Workflows the agent loads on demand</td></tr>
+      <tr><td>Tools</td><td>LangChain @tool, auto-registered</td><td>7 telco tools, 3 approval-gated</td></tr>
+      <tr><td>MCP</td><td>mcp SDK (FastMCP) · langchain-mcp-adapters (stdio)</td><td>Simulated OSS/NMS: alarms, inventory, KPIs, topology</td></tr>
+      <tr><td>RAG</td><td>BM25 in pure Python</td><td>SOP, policy and field-guide retrieval with citations</td></tr>
+      <tr><td>Human in the loop</td><td>DeepAgents interrupt_on · LangGraph Command(resume)</td><td>Approve / Reject before network or field actions</td></tr>
+      <tr><td>Decision engine</td><td>Pure Python (no external solver)</td><td>Impact model, routing optimiser, priority scale, baseline comparison</td></tr>
+      <tr><td>Console</td><td>FastAPI · Uvicorn · SSE · Leaflet · OpenStreetMap · Chart.js · marked · DOMPurify</td><td>Map, fix list, bottom line, agent chat with approvals</td></tr>
+      <tr><td>Data</td><td>Synthetic JSON, seeded generator</td><td>Jakarta and North Sumatra network, incidents, assumptions</td></tr>
+      <tr><td>Quality</td><td>pytest (17 offline tests)</td><td>Engine, RAG, tools, MCP server, approval gates</td></tr>
+      <tr><td>Runtime</td><td>Python 3.12 venv · Linux and Windows launch scripts</td><td>Runs on a laptop or a VM</td></tr>
+    </tbody>
+  </table>
+
+  <footer>STEVIA · Group NOCX · Option 4 · synthetic data for the lab.</footer>
+</main>
+</body>
+</html>

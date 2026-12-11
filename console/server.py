@@ -76,6 +76,16 @@ def index() -> FileResponse:
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/arch")
+def architecture() -> FileResponse:
+    return FileResponse(STATIC / "arch.html")
+
+
+@app.get("/arch/detail")
+def architecture_detail() -> FileResponse:
+    return FileResponse(STATIC / "arch-detail.html")
+
+
 # ---------------------------------------------------------------------------
 # Reference data
 # ---------------------------------------------------------------------------

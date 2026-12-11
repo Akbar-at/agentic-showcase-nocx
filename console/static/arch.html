@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STEVIA Architecture</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231f3a5f'/%3E%3Cpath d='M11 5.2C10.2 4.4 9.2 4 8 4 6.3 4 5 4.9 5 6.1c0 2.8 6 1.5 6 4 0 1.2-1.3 1.9-3 1.9-1.3 0-2.4-.5-3.1-1.3' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f4f5f7; --surface: #fff; --surface-2: #f8f9fa; --line: #dfe3e8; --line-strong: #c8ced6;
+  --text: #1c2530; --text-2: #4a5563; --muted: #6b7684; --accent: #1f3a5f; --accent-2: #2b5283;
+  --warn: #b8691b; --warn-bg: #fff6e5; --radius: 6px;
+  --c-data: #4a5563; --c-skill: #6b4c9a; --c-mcp: #b8691b; --c-rag: #8a5a2b; --c-tool: #2e7d4f; --c-engine: #b03a2e;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 13px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-name { font-weight: 700; letter-spacing: .04em; color: var(--accent); font-size: 15px; }
+.brand-sep { width: 1px; height: 16px; background: var(--line-strong); }
+.brand-title { color: var(--text-2); }
+.nav { display: flex; gap: 6px; }
+.nav a { height: 30px; line-height: 28px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 4px;
+  background: var(--surface); color: var(--text); text-decoration: none; }
+.nav a:hover { background: var(--surface-2); }
+
+main { max-width: 1180px; margin: 0 auto; padding: 22px 20px 28px; }
+h1 { font-size: 26px; margin: 0; letter-spacing: -.01em; }
+.sub { color: var(--text-2); margin: 4px 0 20px; font-size: 16px; }
+
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; }
+.box h2 { margin: 0; font-size: 18px; }
+.box p { margin: 4px 0 0; color: var(--text-2); }
+.arrow { height: 26px; display: flex; justify-content: center; }
+.arrow span { width: 2px; background: var(--line-strong); position: relative; }
+.arrow span::after { content: ""; position: absolute; bottom: -2px; left: -5px; border: 6px solid transparent; border-top-color: var(--line-strong); border-bottom: 0; }
+
+.ui { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.ui .who { color: var(--muted); font-size: 14px; white-space: nowrap; }
+
+.agent { border: 2px solid var(--accent); text-align: center; }
+.agent h2 { color: var(--accent); font-size: 20px; }
+
+.caps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cap { border-top: 4px solid var(--c); }
+.cap-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.cap h3 { margin: 0; font-size: 17px; color: var(--c); }
+.cap .what { color: var(--text-2); font-size: 13px; }
+.cap code { font-size: 12px; }
+.items { display: grid; grid-template-columns: max-content 1fr; gap: 5px 14px; margin: 0; font-size: 13.5px; }
+.items dt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; color: var(--text); padding-top: 1px; }
+.items dd { margin: 0; color: var(--text-2); }
+.items dt.gate::after, .gate-tag { content: "approval"; font: 600 10px var(--font); color: var(--warn); border: 1px solid #e3b25a;
+  background: var(--warn-bg); border-radius: 3px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
+
+.approve { margin-top: 12px; display: flex; align-items: center; gap: 12px; background: var(--warn-bg);
+  border: 1px solid #e3b25a; border-left: 4px solid var(--warn); border-radius: var(--radius); padding: 10px 16px; }
+.approve b { color: var(--warn); white-space: nowrap; }
+
+.engine { border-top: 4px solid var(--c-engine); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.engine h2 { color: var(--c-engine); }
+.formula { font-size: 17px; font-weight: 600; white-space: nowrap; }
+.formula span { color: var(--muted); font-weight: 400; margin: 0 6px; }
+
+.data { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
+.data p { margin: 0; }
+
+h3.sec { font-size: 15px; color: var(--text-2); font-weight: 600; margin: 26px 0 10px; text-transform: none; }
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
+.fs { background: var(--surface); border: 1px solid var(--line); padding: 10px 14px; position: relative; margin-left: -1px; }
+.fs:first-child { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; }
+.fs:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.fs b { display: block; font-size: 16px; }
+.fs span { color: var(--text-2); font-size: 14px; }
+.fs .n { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+.fs.pause { background: var(--warn-bg); }
+.fs.pause .n { background: var(--warn); }
+
+.stack { display: flex; flex-wrap: wrap; gap: 8px; }
+.stack span { background: var(--surface); border: 1px solid var(--line-strong); border-radius: 4px; padding: 4px 10px; font-size: 14px; }
+.stack b { font-weight: 600; color: var(--accent); margin-right: 4px; }
+.more { margin-top: 18px; font-size: 13px; color: var(--muted); }
+.more a { color: var(--accent-2); }
+
+.e2e { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.e2e-head, .e2e-row { display: grid; grid-template-columns: 40px minmax(230px, 1.1fr) 2fr minmax(150px, .8fr); gap: 12px; align-items: center; padding: 8px 14px; }
+.e2e-head { background: var(--surface-2); color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); }
+.e2e-row { border-top: 1px solid var(--line); font-size: 14px; }
+.e2e-head + .e2e-row { border-top: 0; }
+.e2e-row code { font-size: 12.5px; }
+.e2e-row .no { width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
+.e2e-row .ft { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.e2e-row .ft i { font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--c); border: 1px solid var(--c); border-radius: 3px; padding: 0 6px; background: #fff; white-space: nowrap; }
+.e2e-row .ft b { color: var(--muted); font-weight: 400; }
+.e2e-row .where { color: var(--muted); font-size: 13px; }
+.e2e-row.pause { background: var(--warn-bg); }
+.e2e-row.pause .no { background: var(--warn); }
+.e2e-row.loopback { background: var(--surface-2); }
+.e2e-row.loopback .no { background: var(--c-engine); }
+h3.sec.first { margin-top: 4px; }
+.biz { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.stage { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: var(--radius);
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; position: relative; }
+.stage .sn { width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
+.stage b { font-size: 16px; }
+.stage p { margin: 0; font-size: 13px; color: var(--text-2); }
+.stage p.q { color: var(--text); font-weight: 600; font-size: 13.5px; }
+.stage p.out { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--line); color: var(--accent); font-weight: 600; font-size: 13px; }
+.stage.approve-stage { border-top-color: var(--warn); background: var(--warn-bg); }
+.stage.approve-stage .sn { background: var(--warn); }
+.stage.approve-stage p.out { color: var(--warn); }
+.outcome { margin: 10px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; background: var(--surface);
+  border: 1px solid var(--line); border-left: 4px solid #2e7d4f; border-radius: var(--radius); }
+.outcome > div { padding: 10px 16px; border-left: 1px solid var(--line); }
+.outcome > div:first-child { border-left: 0; }
+.outcome .ol { display: block; color: var(--muted); font-size: 13px; }
+.outcome .ov { display: block; font-size: 22px; font-weight: 700; color: #2e7d4f; font-variant-numeric: tabular-nums; }
+.outcome .od { display: block; font-size: 13px; color: var(--text-2); }
+.outcome .note { grid-column: 1 / -1; margin: 0; padding: 6px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+
+@media (max-width: 900px) {
+  .e2e-head { display: none; }
+  .e2e-row { grid-template-columns: 30px 1fr; row-gap: 4px; }
+  .e2e-row > :nth-child(n+3) { grid-column: 2; }
+}
+
+@media (max-width: 1100px) {
+  .biz { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .biz { grid-template-columns: 1fr 1fr; }
+  .outcome { grid-template-columns: 1fr; }
+  .outcome > div { border-left: 0; border-top: 1px solid var(--line); }
+  .outcome > div:first-child { border-top: 0; }
+  .caps { grid-template-columns: 1fr; }
+  .flow { grid-template-columns: 1fr; }
+  .fs { margin-left: 0; margin-top: -1px; border-radius: 0 !important; }
+  .fs:first-child { border-radius: var(--radius) var(--radius) 0 0 !important; margin-top: 0; }
+  .fs:last-child { border-radius: 0 0 var(--radius) var(--radius) !important; }
+  .ui { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .formula { white-space: normal; }
+}
+@media (max-width: 520px) {
+  main { padding: 16px 12px 24px; }
+  h1 { font-size: 22px; }
+  .biz { grid-template-columns: 1fr; }
+  .items { grid-template-columns: 1fr; gap: 0 0; }
+  .items dd { margin-bottom: 6px; }
+  .brand-title, .brand-sep { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="brand-name">STEVIA</span><span class="brand-sep"></span><span class="brand-title">Architecture</span></div>
+  <nav class="nav"><a href="/arch/detail">Detailed view</a><a href="/">Back to console</a></nav>
+</header>
+
+<main>
+  <h1>How STEVIA works</h1>
+  <p class="sub">The AI agent decides what to do. The engine does the math. A human approves every action.</p>
+
+  <h3 class="sec first">Business flow — what STEVIA does when an incident hits</h3>
+  <div class="biz">
+    <div class="stage"><span class="sn">1</span><b>Detect</b>
+      <p class="q">What broke, and how bad?</p>
+      <p>Groups the alarm storm into real faults and finds the hub that took other sites down.</p>
+      <p class="out">Sites down · subscribers affected</p></div>
+    <div class="stage"><span class="sn">2</span><b>Value</b>
+      <p class="q">How much money is at risk per hour?</p>
+      <p>Revenue from traffic now, churn risk from repeat failures, enterprise SLA penalties, critical sites.</p>
+      <p class="out">IDR at risk per hour</p></div>
+    <div class="stage"><span class="sn">3</span><b>Prioritize</b>
+      <p class="q">What do we fix first?</p>
+      <p>Ranks by value restored per hour of work, so distance counts, not just traffic.</p>
+      <p class="out">P1–P4 fix list</p></div>
+    <div class="stage"><span class="sn">4</span><b>Dispatch</b>
+      <p class="q">Which FME team goes where?</p>
+      <p>Matches team skills, routes from the nearest FME office, tries a remote reset before a truck roll.</p>
+      <p class="out">Routes, ETAs, km</p></div>
+    <div class="stage approve-stage"><span class="sn">5</span><b>Approve</b>
+      <p class="q">Who signs off?</p>
+      <p>The NOC lead approves resets and dispatch before anything happens on the network.</p>
+      <p class="out">Control and audit trail</p></div>
+    <div class="stage"><span class="sn">6</span><b>Adapt</b>
+      <p class="q">What if things change?</p>
+      <p>New alarm or site restored: re-plans in seconds; teams already on site keep working.</p>
+      <p class="out">Always-current plan</p></div>
+    <div class="stage"><span class="sn">7</span><b>Prove</b>
+      <p class="q">What did we save?</p>
+      <p>Replays the incident with FIFO, nearest-first and traffic-only dispatch and compares.</p>
+      <p class="out">IDR saved · hours saved</p></div>
+  </div>
+  <div class="outcome">
+    <div><span class="ol">Faster response</span><span class="ov">2.1 h</span><span class="od">hospital outage, vs 6.2 h with traffic-only dispatch</span></div>
+    <div><span class="ol">Revenue protection</span><span class="ov">IDR 33.4M</span><span class="od">less impact than first-come-first-served (−22%)</span></div>
+    <div><span class="ol">Churn prevention</span><span class="ov">18,723</span><span class="od">subscriber-hours of outage avoided vs traffic-only</span></div>
+    <p class="note">Example: INC-JKT-001, South Jakarta power outage + fiber cut, synthetic data.</p>
+  </div>
+
+  <h3 class="sec">System architecture</h3>
+  <div class="box ui">
+    <div><h2>STEVIA console</h2><p>Guided story: Alarm → Ticket → Prioritize → Dispatch → Monitor → Outcome, on a filterable map · Ask STEVIA drawer</p></div>
+    <div class="who">NOC operator</div>
+  </div>
+  <div class="arrow"><span></span></div>
+
+  <div class="box agent">
+    <h2>AI agent</h2>
+    <p>DeepSeek Flash LLM on LangChain DeepAgents — plans the work, picks the tools, explains the result</p>
+  </div>
+  <div class="arrow"><span></span></div>
+
+  <div class="caps">
+    <div class="box cap" style="--c: var(--c-skill)">
+      <div class="cap-head"><h3>Skills</h3><span class="what">How to work — playbooks the agent loads on demand</span></div>
+      <dl class="items">
+        <dt>incident-triage</dt><dd>Correlate alarms to root causes, sites down vs at risk</dd>
+        <dt>incident-site-prioritization</dt><dd>Main playbook: rank, route, compare, act, write the brief</dd>
+        <dt>field-dispatch-brief</dt><dd>Per-team work orders with SOP steps and safety notes</dd>
+        <dt>incident-bottom-line-report</dt><dd>Management report: revenue protected, churn avoided</dd>
+      </dl>
+    </div>
+    <div class="box cap" style="--c: var(--c-mcp)">
+      <div class="cap-head"><h3>MCP</h3><span class="what">Network data — <code>telco_noc</code> server (simulated OSS/NMS)</span></div>
+      <dl class="items">
+        <dt>list_active_incidents</dt><dd>Open incidents per region and their clock</dd>
+        <dt>get_incident_alarms</dt><dd>Active alarms, battery left, blocked sites, teams</dd>
+        <dt>get_site_info</dt><dd>Site inventory: traffic, subscribers, enterprise, critical</dd>
+        <dt>get_site_kpis</dt><dd>Traffic and IDR exposure at the current hour</dd>
+        <dt>get_hub_topology</dt><dd>Hub and the downstream sites it feeds</dd>
+      </dl>
+    </div>
+    <div class="box cap" style="--c: var(--c-tool)">
+      <div class="cap-head"><h3>Tools</h3><span class="what">Actions — native tools calling the engine</span></div>
+      <dl class="items">
+        <dt>prioritize_incident_sites</dt><dd>P1–P4 fix list, team per site, routes and ETAs</dd>
+        <dt>compare_dispatch_strategies</dt><dd>Bottom line vs FIFO, nearest-first, traffic-only</dd>
+        <dt>search_noc_knowledge</dt><dd>RAG lookup in SOPs and policies</dd>
+        <dt>get_incident_status</dt><dd>Clock, restored sites, dispatch, events</dd>
+        <dt class="gate">remote_reset_site</dt><dd>Remote BBU reset from the NOC</dd>
+        <dt class="gate">dispatch_field_teams</dt><dd>Send the plan to FME teams as work orders</dd>
+        <dt class="gate">mark_site_restored</dt><dd>Confirm a fix, then re-plan</dd>
+      </dl>
+    </div>
+    <div class="box cap" style="--c: var(--c-rag)">
+      <div class="cap-head"><h3>RAG</h3><span class="what">Knowledge — 11 documents, cited by ID in answers</span></div>
+      <dl class="items">
+        <dt>POL-PRI-001</dt><dd>Multi-site prioritization policy, P1–P4 scale</dd>
+        <dt>POL-SLA-002</dt><dd>Enterprise SLA penalties</dd>
+        <dt>GUIDE-CHURN-003</dt><dd>How outages drive churn (repeat failures)</dd>
+        <dt>SOP-PWR-001</dt><dd>Mains failure: genset before the battery runs out</dd>
+        <dt>SOP-TX-002 / 003</dt><dd>Fiber cut at a hub, microwave link down</dd>
+        <dt>SOP-RAN-004 / 005</dt><dd>RRU / VSWR repair, remote BBU reset first</dd>
+        <dt>GUIDE-FLD-004 / 005</dt><dd>Field safety: floods, landslides, North Sumatra</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="approve"><b>Human approval</b><span>Tools marked <span class="gate-tag">approval</span> pause until the operator clicks Approve in the console.</span></div>
+  <div class="arrow"><span></span></div>
+
+  <div class="box engine">
+    <div><h2>Prioritization engine</h2><p>Deterministic and repeatable — the LLM never ranks sites itself</p></div>
+    <div class="formula">Business impact per hour <span>×</span> Distance <span>→</span> P1–P4 + team routes</div>
+  </div>
+  <div class="arrow"><span></span></div>
+
+  <div class="box data">
+    <div><h2>Data</h2></div>
+    <p>Jakarta + North Sumatra · 98 sites · 7 FME offices · 9 teams · 3 incidents (synthetic)</p>
+  </div>
+
+  <h3 class="sec">One incident, five steps</h3>
+  <div class="flow">
+    <div class="fs"><span class="n">1</span><b>Triage</b><span>Find root causes from the alarms</span></div>
+    <div class="fs"><span class="n">2</span><b>Ground</b><span>Look up the SOPs and policy</span></div>
+    <div class="fs"><span class="n">3</span><b>Rank &amp; route</b><span>P1–P4 list, team per site, ETAs</span></div>
+    <div class="fs pause"><span class="n">4</span><b>Approve</b><span>Operator approves reset and dispatch</span></div>
+    <div class="fs"><span class="n">5</span><b>Adapt</b><span>New alarm → re-plan automatically</span></div>
+  </div>
+
+  <h3 class="sec">End-to-end data flow — one incident, from alarm to restored site</h3>
+  <div class="e2e">
+    <div class="e2e-head"><span>#</span><span>From → To</span><span>Data that moves</span><span>Where you see it</span></div>
+
+    <div class="e2e-row"><span class="no">1</span>
+      <span class="ft"><i style="--c: var(--c-data)">Network (OSS)</i><b>→</b><i style="--c: var(--c-data)">Incident store</i></span>
+      <span>Alarms: fiber cut, PLN power failure, RAN faults, with site and time</span>
+      <span class="where">Alarm console (step 1)</span></div>
+
+    <div class="e2e-row"><span class="no">2</span>
+      <span class="ft"><i style="--c: #5f6b7a">Operator</i><b>→</b><i style="--c: var(--accent)">AI agent</i></span>
+      <span>Request: “Triage INC-JKT-001 and prioritize”</span>
+      <span class="where">Ask STEVIA drawer</span></div>
+
+    <div class="e2e-row"><span class="no">3</span>
+      <span class="ft"><i style="--c: var(--accent)">AI agent</i><b>→</b><i style="--c: var(--c-skill)">Skill</i></span>
+      <span>Loads the <code>incident-site-prioritization</code> playbook: which steps, in which order</span>
+      <span class="where">Tool line in chat</span></div>
+
+    <div class="e2e-row"><span class="no">4</span>
+      <span class="ft"><i style="--c: var(--accent)">AI agent</i><b>⇄</b><i style="--c: var(--c-mcp)">MCP</i></span>
+      <span>Asks for alarms, hub topology, site KPIs → gets root causes, isolated sites, traffic and IDR per hour</span>
+      <span class="where">Tool line in chat</span></div>
+
+    <div class="e2e-row"><span class="no">5</span>
+      <span class="ft"><i style="--c: var(--accent)">AI agent</i><b>⇄</b><i style="--c: var(--c-rag)">RAG</i></span>
+      <span>Searches the knowledge base → SOP and policy passages with doc IDs (e.g. SOP-TX-002)</span>
+      <span class="where">Citations in the answer</span></div>
+
+    <div class="e2e-row"><span class="no">6</span>
+      <span class="ft"><i style="--c: var(--c-tool)">Tool</i><b>→</b><i style="--c: var(--c-engine)">Engine</i></span>
+      <span><code>prioritize_incident_sites</code>: alarms → impact IDR/h → team routes → P1–P4 fix list with ETAs</span>
+      <span class="where">Prioritize and Dispatch steps</span></div>
+
+    <div class="e2e-row"><span class="no">7</span>
+      <span class="ft"><i style="--c: var(--c-tool)">Tool</i><b>→</b><i style="--c: var(--c-engine)">Engine</i></span>
+      <span><code>compare_dispatch_strategies</code>: same incident vs FIFO, nearest, traffic-only → IDR saved</span>
+      <span class="where">Outcome step</span></div>
+
+    <div class="e2e-row pause"><span class="no">8</span>
+      <span class="ft"><i style="--c: var(--accent)">AI agent</i><b>→</b><i style="--c: var(--warn)">Operator</i></span>
+      <span>Reset and dispatch requests <b>pause</b> → operator clicks Approve → agent continues</span>
+      <span class="where">Approval card in chat</span></div>
+
+    <div class="e2e-row"><span class="no">9</span>
+      <span class="ft"><i style="--c: var(--c-tool)">Tool</i><b>→</b><i style="--c: #2f5d8a">FME teams</i></span>
+      <span>Work orders: stops in order, fault, SOP steps, arrival and restore times</span>
+      <span class="where">Dispatch step, FME office popup</span></div>
+
+    <div class="e2e-row"><span class="no">10</span>
+      <span class="ft"><i style="--c: var(--accent)">AI agent</i><b>→</b><i style="--c: #5f6b7a">Operator</i></span>
+      <span>Brief: situation, fix list, routes, bottom line, actions taken, sources</span>
+      <span class="where">Chat answer, Brief tab (drawer)</span></div>
+
+    <div class="e2e-row loopback"><span class="no">↻</span>
+      <span class="ft"><i style="--c: #2f5d8a">FME teams</i><b>→</b><i style="--c: var(--c-engine)">Engine</i></span>
+      <span>Site restored or a new alarm arrives → re-plan; teams already on site keep their job</span>
+      <span class="where">Monitor step</span></div>
+  </div>
+
+  <h3 class="sec">Tech stack</h3>
+  <div class="stack">
+    <span><b>LLM</b>DeepSeek Flash · TokenHub</span>
+    <span><b>Agent</b>LangChain DeepAgents · LangGraph</span>
+    <span><b>MCP</b>FastMCP server</span>
+    <span><b>RAG</b>BM25 search</span>
+    <span><b>Engine</b>Python</span>
+    <span><b>Console</b>FastAPI · Leaflet · Chart.js</span>
+  </div>
+
+  <p class="more">Need the component-level picture? See the <a href="/arch/detail">detailed architecture</a>.</p>
+</main>
+</body>
+</html>

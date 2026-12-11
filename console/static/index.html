@@ -4,131 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>STEVIA Console</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231f3a5f'/%3E%3Cpath d='M11 5.2C10.2 4.4 9.2 4 8 4 6.3 4 5 4.9 5 6.1c0 2.8 6 1.5 6 4 0 1.2-1.3 1.9-3 1.9-1.3 0-2.4-.5-3.1-1.3' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%237c5ce6'/%3E%3Cstop offset='1' stop-color='%23c2479f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='16' height='16' rx='3' fill='url(%23g)'/%3E%3Cpath d='M11 5.2C10.2 4.4 9.2 4 8 4 6.3 4 5 4.9 5 6.1c0 2.8 6 1.5 6 4 0 1.2-1.3 1.9-3 1.9-1.3 0-2.4-.5-3.1-1.3' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/vendor/leaflet.css">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <span class="brand-name">STEVIA</span>
-    <span class="brand-sep"></span>
-    <span class="brand-title">Smart Telecom Event &amp; Value Impact Agent</span>
+    <span class="wordmark">STEVIA</span>
+    <span class="brand-tag">Smart Telecom Event &amp; Value Impact Agent</span>
   </div>
   <div class="controls">
     <div class="segmented" id="regionBtns" role="group" aria-label="Region"></div>
     <select id="incidentSelect" aria-label="Incident"></select>
-    <div class="clock" title="Simulation clock">
-      <span class="clock-label">Clock</span>
-      <span id="clock">--:--</span>
-      <span class="clock-tz">WIB</span>
-    </div>
-    <div class="btn-group">
-      <button id="btnAdvance" class="btn" title="Advance the simulation clock 30 minutes">+30 min</button>
-      <button id="btnInject" class="btn" title="A new alarm arrives (scripted)">New alarm</button>
-      <button id="btnReset" class="btn" title="Reset this incident">Reset</button>
-    </div>
-    <div class="btn-group">
-      <button id="btnReplan" class="btn" title="Re-run the prioritization engine">Re-plan</button>
-      <button id="btnDispatch" class="btn primary" title="Commit the plan as field work orders">Dispatch plan</button>
-    </div>
+    <div class="clock" title="Simulation clock"><span class="clock-label">Clock</span><span id="clock">--:--</span><span class="clock-label">WIB</span></div>
+    <button class="btn accent" id="btnAsk">Ask STEVIA</button>
+    <a class="btn ghost" href="/arch">Architecture</a>
   </div>
 </header>
 
-<section class="kpis" id="kpis">
-  <div class="kpi"><div class="kpi-label">Sites down</div><div class="kpi-value" id="kSites">–</div><div class="kpi-sub" id="kSitesSub"></div></div>
-  <div class="kpi"><div class="kpi-label">Subscribers affected</div><div class="kpi-value" id="kSubs">–</div><div class="kpi-sub">at current hour</div></div>
-  <div class="kpi"><div class="kpi-label">Business impact</div><div class="kpi-value" id="kRate">–</div><div class="kpi-sub" id="kRateSub">IDR per hour</div></div>
-  <div class="kpi"><div class="kpi-label">Priority mix</div><div class="kpi-value pcounts" id="kPrio">–</div><div class="kpi-sub">P1 / P2 / P3 / P4</div></div>
-  <div class="kpi"><div class="kpi-label">All restored in</div><div class="kpi-value" id="kRestore">–</div><div class="kpi-sub" id="kRestoreSub"></div></div>
-  <div class="kpi"><div class="kpi-label">Avoided vs traffic-only</div><div class="kpi-value good" id="kSaved">–</div><div class="kpi-sub" id="kSavedSub"></div></div>
-</section>
+<nav class="stepper" id="stepper" aria-label="Incident workflow"></nav>
 
 <main class="layout">
   <section class="map-wrap">
     <div id="map"></div>
-    <div class="legend" id="legend">
-      <div class="lg-row"><span class="sw p1"></span>P1<span class="sw p2"></span>P2<span class="sw p3"></span>P3<span class="sw p4"></span>P4<span class="sw ok"></span>Restored</div>
-      <div class="lg-row"><span class="sw-hub"></span>Hub<span class="sw-dash"></span>Isolated by hub<span class="sw-fme">FME</span>FME office</div>
-      <div class="lg-teams" id="legendTeams"></div>
-    </div>
-    <div class="banner" id="banner" hidden></div>
+    <div class="legend" id="legend"></div>
+    <div class="toasts" id="toasts"></div>
   </section>
 
-  <aside class="side">
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="list">Fix list</button>
-      <button class="tab" data-tab="bottom">Bottom line</button>
-      <button class="tab" data-tab="agent">Agent</button>
-      <button class="tab" data-tab="brief">Brief</button>
-      <button class="tab" data-tab="tune">Weights</button>
-      <button class="tab" data-tab="events">Log</button>
-    </nav>
-
-    <div class="panel active" id="tab-list">
-      <div id="planMeta" class="meta"></div>
-      <div class="table-wrap">
-        <table class="fix">
-          <thead><tr><th class="num">#</th><th>Pri</th><th>Site</th><th>Fault</th><th>Assignment</th><th class="num">Restore</th><th class="num">IDR/h</th><th></th></tr></thead>
-          <tbody id="fixBody"></tbody>
-        </table>
-      </div>
-      <div id="taskDetail" class="detail" hidden></div>
-    </div>
-
-    <div class="panel" id="tab-bottom">
-      <p class="headline" id="headline"></p>
-      <div class="chart-box"><canvas id="chartBars" height="210"></canvas></div>
-      <div class="chart-box"><canvas id="chartLine" height="210"></canvas></div>
-      <div class="table-wrap"><table class="cmp"><thead><tr><th>Strategy</th><th class="num">Total</th><th class="num">Revenue</th><th class="num">Churn</th><th class="num">SLA</th><th class="num">Sub-hours</th><th class="num">Critical h</th><th class="num">All by</th><th class="num">km</th></tr></thead><tbody id="cmpBody"></tbody></table></div>
-      <p class="meta" id="cmpNote"></p>
-    </div>
-
-    <div class="panel" id="tab-agent">
-      <div class="quick">
-        <button class="link-btn" data-q="Triage this incident, give me the prioritized site fix list with field team routes and the bottom line, then execute the remote resets and dispatch the teams - I will approve each action here.">Triage and prioritize</button>
-        <button class="link-btn" data-q="A new alarm arrived. Re-plan, tell me what changed versus the previous plan, and re-dispatch the teams - I will approve it here.">Re-plan after new alarm</button>
-        <button class="link-btn" data-q="Write the field work orders for every team and dispatch them after my approval.">Work orders</button>
-        <button class="link-btn" data-q="Write the bottom-line management report for this incident: revenue protected, churn prevented and faster response versus naive dispatch.">Bottom-line report</button>
-      </div>
-      <div class="chat" id="chat"></div>
-      <form class="chat-input" id="chatForm">
-        <textarea id="chatText" rows="2" placeholder="Ask the agent, e.g. which sites first and why?"></textarea>
-        <div class="chat-actions">
-          <button type="button" class="btn" id="btnNewThread" title="Start a fresh conversation">New conversation</button>
-          <button type="submit" class="btn primary" id="btnSend">Send</button>
-        </div>
-      </form>
-    </div>
-
-    <div class="panel" id="tab-brief">
-      <div class="panel-head"><span class="meta">Documents written by the agent to /workspace/telco/</span><button class="btn" id="btnRefreshBrief">Refresh</button></div>
-      <div id="briefs" class="md"></div>
-    </div>
-
-    <div class="panel" id="tab-tune">
-      <p class="meta">Business weights used by the optimizer. Apply to re-plan.</p>
-      <label class="slider"><span>Revenue at risk</span><output id="vRev">1.0</output><input type="range" id="wRev" min="0" max="3" step="0.1" value="1"></label>
-      <label class="slider"><span>Churn exposure</span><output id="vChurn">1.0</output><input type="range" id="wChurn" min="0" max="3" step="0.1" value="1"></label>
-      <label class="slider"><span>Enterprise SLA</span><output id="vSla">1.0</output><input type="range" id="wSla" min="0" max="3" step="0.1" value="1"></label>
-      <label class="slider"><span>Critical-site penalty, IDR M/h</span><output id="vCrit">15</output><input type="range" id="wCrit" min="0" max="60" step="1" value="15"></label>
-      <fieldset class="team-pick"><legend>Available teams</legend><div id="teamChecks"></div></fieldset>
-      <div><button class="btn primary" id="btnApplyTune">Apply and re-plan</button></div>
-      <h4>Assumptions</h4>
-      <ul id="assumptions" class="notes"></ul>
-    </div>
-
-    <div class="panel" id="tab-events">
-      <h4>Events</h4>
-      <ul id="events" class="events"></ul>
-      <h4>Active alarms</h4>
-      <div class="table-wrap"><table class="alarms"><thead><tr><th>Raised</th><th>Site</th><th>Alarm</th></tr></thead><tbody id="alarmBody"></tbody></table></div>
-    </div>
+  <aside class="panel">
+    <div class="step-body" id="stepBody"></div>
+    <footer class="step-nav">
+      <button class="btn ghost" id="btnPrev">Back</button>
+      <span class="step-count" id="stepCount"></span>
+      <button class="btn accent" id="btnNext">Next</button>
+    </footer>
   </aside>
 </main>
 
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div><span class="wordmark small">STEVIA</span> <span class="muted">agent</span></div>
+    <div class="drawer-tabs">
+      <button class="dtab active" data-dtab="chat">Chat</button>
+      <button class="dtab" data-dtab="brief">Brief</button>
+    </div>
+    <button class="icon-btn" id="btnCloseDrawer" aria-label="Close">×</button>
+  </div>
+  <div class="dpanel active" id="dpanel-chat">
+    <div class="quick" id="quick"></div>
+    <div class="chat" id="chat"></div>
+    <form class="chat-input" id="chatForm">
+      <textarea id="chatText" rows="2" placeholder="Ask STEVIA, e.g. why is Kuningan first?"></textarea>
+      <div class="chat-actions">
+        <button type="button" class="btn ghost" id="btnNewThread">New conversation</button>
+        <button type="submit" class="btn accent" id="btnSend">Send</button>
+      </div>
+    </form>
+  </div>
+  <div class="dpanel" id="dpanel-brief">
+    <div class="row-between"><span class="muted small">Written by STEVIA to /workspace/telco/</span><button class="btn ghost" id="btnRefreshBrief">Refresh</button></div>
+    <div id="briefs" class="md"></div>
+  </div>
+</aside>
+
 <script src="/static/vendor/leaflet.js"></script>
-<script src="/static/vendor/chart.umd.min.js"></script>
 <script src="/static/vendor/marked.min.js"></script>
 <script src="/static/vendor/purify.min.js"></script>
 <script src="/static/app.js"></script>

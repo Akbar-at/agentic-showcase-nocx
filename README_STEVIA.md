@@ -29,7 +29,7 @@ All data is **synthetic** (two regions: **Jakarta** and **North Sumatra**).
 | Rank & route | Deterministic engine (tool) | Business impact per outage hour × distance-aware routing per team → P1–P4 fix list with ETAs |
 | Prove | Engine (tool) | Same incident simulated with FIFO, nearest-first, traffic-only → IDR saved, subscriber-hours saved, critical outage hours |
 | Act | Agent + human approval | Remote reset and field dispatch pause for **Approve / Reject** |
-| Output | Console + brief | Map with priority scale & team routes, ranked list, bottom-line charts, agent brief and work orders |
+| Output | Console + brief | Guided steps (alarm → ticket → fix list → dispatch → monitor → outcome) on a filterable map, agent brief and work orders |
 | Re-plan | Agent / console | New alarm, restored site, clock advance → teams on site stay locked, the rest is re-optimized |
 
 ### Priority scale (distance-aware)
@@ -146,14 +146,16 @@ python -m pytest tests/test_telco.py
 
 ## 5. Demo script (≈ 4 minutes of the 8)
 
-1. **Jakarta, INC-JKT-001** — show the map: 17 alarms → hub **5** (Kuningan fiber cut, dashed lines to 3 isolated sites), hospital ✚, team routes. KPI strip: sites down, subscribers, IDR/h at risk.
-2. **Agent tab → "Triage & prioritize"** — watch the tool cards: skill → MCP alarms/topology → RAG SOPs → engine → comparison → brief. Approve the **remote reset** and **dispatch** cards.
-3. **Bottom line tab** — stacked bar + cumulative curve: STEVIA plan vs FIFO / nearest / traffic-only (IDR saved, subscriber-hours, hospital outage 2 h vs 6 h).
-4. **New alarm** (RSCM hospital on battery) → re-plan: the hospital jumps to P1 and the nearest capable team is re-routed; teams already on site stay locked.
-5. **North Sumatra** — long distances (Medan ↔ Siantar ↔ Lake Toba), landslide-blocked Sibolangit, hub isolating the Karo highlands: distance-aware routing saves ~21% impact and ~200 km of driving.
-6. **Tune tab** — raise the SLA weight ("protect enterprise customers") → re-plan shows business districts move up.
+The console is a guided story — one step at a time, each with its own map state.
 
----
+1. **Alarm** — a "New incident detected" notification pops up; open the alarm console and the 17 raw alarms stream in.
+2. **Ticket** — the alarms collapse into one ticket: root causes (Kuningan hub isolates 3 sites), **subscribers impacted** (77,674 now + 17,687 at risk on battery), **HVC / MVC / LVC** split, IDR per hour, impacted sites.
+3. **Prioritize** — P1–P4 fix list with **traffic per site**, subscribers and HVC count; click "Only P1" to focus, click a row for the reasons.
+4. **Dispatch** — FME offices appear with team routes; filter by team in the legend; approve the dispatch (or let STEVIA do it via Ask STEVIA).
+5. **Monitor** — inject the new alarm (RSCM hospital on battery) and advance the clock: the hospital becomes P1, teams on site keep working, finished sites turn green.
+6. **Outcome** — three numbers: faster response, revenue protected, subscriber-hours avoided versus naive dispatch.
+
+Switch to **North Sumatra** in the header for the long-distance version (Medan, Siantar, Lake Toba, landslide-blocked Sibolangit).
 
 ## 6. Assumptions and limits (say these out loud)
 - Synthetic data; IDR values are planning assumptions (revenue per GB, ARPU, churn probability, SLA penalty) listed in `data/telco/assumptions.json` and the console *Tune* tab.

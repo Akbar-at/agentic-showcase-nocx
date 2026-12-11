@@ -25,15 +25,17 @@ def _plan_text(plan: dict, max_rows: int = 25) -> str:
     lines = [
         f"PLAN {plan['plan_id']} | {plan['incident_id']} | {plan['title']}",
         f"Clock {plan['now_clock']} | strategy: {plan['strategy_label']} | teams: {', '.join(plan['teams_used'])}",
-        f"Now: {s['sites_down_now']} tasks with sites down, {s['subscribers_affected']:,} subscribers affected, "
+        f"Now: {s['sites_down_now']} tasks with sites down, {s['subscribers_affected']:,} subscribers affected "
+        f"(HVC {s['segments_down']['HVC']:,} / MVC {s['segments_down']['MVC']:,} / LVC {s['segments_down']['LVC']:,}), "
+        f"{s['subscribers_at_risk']:,} more at risk on battery, "
         f"business impact IDR {_m(s['impact_rate_idr_h'])}/h (revenue IDR {_m(s['revenue_rate_idr_h'])}/h).",
         f"Priority counts: {s['priority_counts']} | remote resets: {s['remote_resets']} | blocked: {s['blocked']}",
         f"Expected with this plan: total impact IDR {_m(e['total_impact_idr'])} "
         f"(revenue {_m(e['revenue_lost_idr'])}, churn {_m(e['churn_exposure_idr'])}, SLA {_m(e['sla_penalty_idr'])}), "
         f"all restored in {e['all_restored_by_h']} h, critical outage {e['critical_outage_h']} h, {e['km_driven']} km driven.",
         "",
-        "| # | P | Score | Site | Fault | Action | Team/seq | ETA arrive | ETA restore | Impact/h | Key reasons |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| # | P | Score | Site | Fault | Action | Team/seq | ETA arrive | ETA restore | Traffic GB/h | Subs (HVC) | Impact/h | Key reasons |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in plan["tasks"][:max_rows]:
         team = f"{r['team_name']} #{r['sequence']}" if r["action"] == "DISPATCH" else (r["team_name"] or "-")
@@ -41,6 +43,7 @@ def _plan_text(plan: dict, max_rows: int = 25) -> str:
         lines.append(
             f"| {r['rank']} | {r['priority']} | {r['priority_score']} | {r['site_id']} {r['site_name']} | "
             f"{r['fault']} | {r['action']} | {team} | {r['eta_arrival'] or '-'} | {r['eta_restore'] or '-'} | "
+            f"{r['traffic_gb_h']} | {r['subscribers_affected']:,} ({r['segments']['HVC']:,}) | "
             f"{_m(r['impact_rate_idr_h']['total'])} | {reasons} |"
         )
     lines.append("")

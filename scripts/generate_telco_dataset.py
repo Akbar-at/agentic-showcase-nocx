@@ -54,6 +54,17 @@ DAILY_GB = {
     "port": (1100, 1800), "stadium": (800, 1400),
 }
 
+# Subscriber value segments per profile (share of subscribers):
+# HVC = high-value (postpaid / corporate), MVC = mid-value, LVC = low-value prepaid.
+SEGMENT_MIX = {
+    "business": {"HVC": 0.35, "MVC": 0.45, "LVC": 0.20}, "residential": {"HVC": 0.12, "MVC": 0.38, "LVC": 0.50},
+    "mall": {"HVC": 0.25, "MVC": 0.45, "LVC": 0.30}, "transport": {"HVC": 0.15, "MVC": 0.40, "LVC": 0.45},
+    "industrial": {"HVC": 0.20, "MVC": 0.45, "LVC": 0.35}, "campus": {"HVC": 0.08, "MVC": 0.32, "LVC": 0.60},
+    "government": {"HVC": 0.40, "MVC": 0.40, "LVC": 0.20}, "hospital": {"HVC": 0.18, "MVC": 0.42, "LVC": 0.40},
+    "airport": {"HVC": 0.45, "MVC": 0.40, "LVC": 0.15}, "port": {"HVC": 0.25, "MVC": 0.45, "LVC": 0.30},
+    "stadium": {"HVC": 0.15, "MVC": 0.40, "LVC": 0.45},
+}
+
 # Enterprise (B2B, SLA-bound) customers per profile.
 ENTERPRISE = {
     "business": (12, 30), "residential": (0, 3), "mall": (4, 10), "transport": (2, 6),
@@ -216,6 +227,7 @@ ASSUMPTIONS = {
     "currency": "IDR",
     "revenue_per_gb_idr": 6500,
     "arpu_month_idr": 55000,
+    "segment_arpu_month_idr": {"HVC": 150000, "MVC": 55000, "LVC": 22000},
     "customer_lifetime_months": 12,
     "subscribers_per_daily_gb": 5.0,
     "churn_prob_per_outage_hour_base": 0.0001,
@@ -232,7 +244,7 @@ ASSUMPTIONS = {
     "notes": [
         "All numbers are synthetic lab assumptions, not operator data.",
         "Revenue at risk = hourly traffic (GB) x revenue per GB x impact x (1 - neighbour coverage).",
-        "Churn exposure per outage hour = affected subscribers x churn probability x ARPU x lifetime months.",
+        "Churn exposure per outage hour = affected subscribers per segment (HVC/MVC/LVC) x churn probability x segment ARPU (IDR 150k / 55k / 22k per month) x lifetime months.",
         "SLA exposure per outage hour = enterprise customers x penalty per enterprise per hour.",
         "Critical sites (hospital, airport, government) add a policy penalty per outage hour so they are never starved; it steers the plan but is not counted as money lost.",
         "Priority score = 60% business impact score + 40% field efficiency score (impact per hour of travel + repair), discounted for sites still running on battery.",
@@ -274,6 +286,7 @@ def _make_site(rng, region, prefix, code, area, district, lat, lon, profile, i, 
         "neighbor_coverage": round(rng.uniform(0.15, 0.45) * (1.0 if scale >= 1 else 0.6), 2),
         "battery_backup_h": round(rng.choice([2.0, 3.0, 4.0, 4.0, 6.0]), 1),
         "outages_30d": outages,
+        "segments": dict(SEGMENT_MIX[profile]),
         "vip": bool(flags.get("vip")),
         "critical": (flags.get("critical") if i == 1 else None),
         "is_hub": bool(flags.get("hub")) and i == 1,

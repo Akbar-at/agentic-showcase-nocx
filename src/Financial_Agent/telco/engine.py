@@ -114,7 +114,11 @@ def site_rates(site: dict, hour_of_day: float, impact: float = 1.0) -> dict[str,
 
     subs_affected = site["subscribers"] * peak_ratio * impact * uncovered
     churn_p = a["churn_prob_per_outage_hour_base"] + a["churn_prob_per_outage_hour_per_repeat"] * site["outages_30d"]
-    churn = subs_affected * churn_p * a["arpu_month_idr"] * a["customer_lifetime_months"]
+    # Customer value: churn is valued per subscriber segment (HVC / MVC / LVC).
+    seg = site.get("segments") or {"MVC": 1.0}
+    seg_arpu = a.get("segment_arpu_month_idr", {})
+    churn = sum(subs_affected * share * churn_p * seg_arpu.get(k, a["arpu_month_idr"]) * a["customer_lifetime_months"]
+                for k, share in seg.items())
 
     sla = site["enterprise_customers"] * a["sla_penalty_per_enterprise_per_hour_idr"] * impact
     return {
@@ -123,6 +127,9 @@ def site_rates(site: dict, hour_of_day: float, impact: float = 1.0) -> dict[str,
         "sla": sla,
         "subscribers": subs_affected,
         "traffic_gb_h": traffic_gb_h * impact,
+        "subs_hvc": subs_affected * seg.get("HVC", 0.0),
+        "subs_mvc": subs_affected * seg.get("MVC", 0.0),
+        "subs_lvc": subs_affected * seg.get("LVC", 0.0),
     }
 
 
@@ -682,7 +689,8 @@ def plan_incident(
 
     def base_row(task: dict) -> dict:
         site = sites[task["site_id"]]
-        rate = {"revenue": 0.0, "churn": 0.0, "sla": 0.0, "subscribers": 0.0}
+        rate = {"revenue": 0.0, "churn": 0.0, "sla": 0.0, "subscribers": 0.0, "traffic_gb_h": 0.0,
+                "subs_hvc": 0.0, "subs_mvc": 0.0, "subs_lvc": 0.0}
         for aff in task["affected"]:
             r = site_rates(sites[aff["site_id"]], data.clock_hour(incident, max(now_h, aff["down_at_h"])), aff["impact"])
             for k in rate:
@@ -698,6 +706,9 @@ def plan_incident(
             "vip": site.get("vip"), "is_hub": site.get("is_hub"),
             "affected_sites": [x["site_id"] for x in task["affected"]],
             "subscribers_affected": round(rate["subscribers"]),
+            "segments": {"HVC": round(rate["subs_hvc"]), "MVC": round(rate["subs_mvc"]), "LVC": round(rate["subs_lvc"])},
+            "traffic_gb_h": round(rate["traffic_gb_h"], 1),
+            "daily_traffic_gb": sum(sites[x["site_id"]]["daily_traffic_gb"] for x in task["affected"]),
             "impact_rate_idr_h": {"revenue": round(rate["revenue"]), "churn": round(rate["churn"]),
                                   "sla": round(rate["sla"]),
                                   "total": round(rate["revenue"] + rate["churn"] + rate["sla"])},
@@ -821,6 +832,10 @@ def plan_incident(
         "tasks": len(rows),
         "sites_down_now": sum(1 for r in rows if r["down_now"]),
         "subscribers_affected": sum(r["subscribers_affected"] for r in rows if r["down_now"]),
+        "subscribers_at_risk": sum(r["subscribers_affected"] for r in rows if not r["down_now"]),
+        "segments_down": {k: sum(r["segments"][k] for r in rows if r["down_now"]) for k in ("HVC", "MVC", "LVC")},
+        "segments_at_risk": {k: sum(r["segments"][k] for r in rows if not r["down_now"]) for k in ("HVC", "MVC", "LVC")},
+        "traffic_gb_h_down": round(sum(r["traffic_gb_h"] for r in rows if r["down_now"]), 1),
         "impact_rate_idr_h": sum(r["impact_rate_idr_h"]["total"] for r in rows if r["down_now"]),
         "revenue_rate_idr_h": sum(r["impact_rate_idr_h"]["revenue"] for r in rows if r["down_now"]),
         "priority_counts": {p: sum(1 for r in rows if r["priority"] == p) for p in ("P1", "P2", "P3", "P4")},

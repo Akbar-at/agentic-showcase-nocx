@@ -1,307 +1,503 @@
-/* STEVIA console - incident site-fix prioritization */
+/* STEVIA console - guided incident story: Alarm > Ticket > Prioritize > Dispatch > Monitor > Outcome */
 "use strict";
 
 const S = {
   network: null, sitesById: {}, teamsById: {}, incidents: [], inc: null,
-  plan: null, compare: null, view: null, selected: null,
-  weights: { revenue: 1, churn: 1, sla: 1, critical_penalty_idr_h: 15000000 },
-  teamIds: null, charts: {}, runId: null, es: null,
+  view: null, plan: null, compare: null,
+  step: 1, streamed: false, streaming: false, shownAlarms: 0, selected: null, newSites: new Set(),
+  weights: { revenue: 1, churn: 1, sla: 1, critical_penalty_idr_h: 15000000 }, teamIds: null,
+  filters: { prio: new Set(), teams: new Set(), layers: new Set(["healthy"]) },
+  runId: null, es: null, fitted: false,
 };
-const PCOL = { P1: "#c62828", P2: "#e8710a", P3: "#e6b800", P4: "#2f6db3" };
-const FAULT_NAMES = {
-  FIBER_CUT: "Fiber cut", MW_LINK_DOWN: "MW link down", MAINS_FAILURE: "Mains failure",
-  POWER_SITE_DOWN: "Down, no power", RRU_FAULT: "RRU fault", BBU_HANG: "BBU hang",
-  VSWR_DEGRADED: "High VSWR", SITE_ISOLATED: "Isolated",
-};
+const STEPS = [
+  { n: 1, title: "Alarm", sub: "Notification in" },
+  { n: 2, title: "Ticket", sub: "Impact & root cause" },
+  { n: 3, title: "Prioritize", sub: "P1–P4 fix list" },
+  { n: 4, title: "Dispatch", sub: "FME teams & routes" },
+  { n: 5, title: "Monitor", sub: "Live re-plan" },
+  { n: 6, title: "Outcome", sub: "Value protected" },
+];
+const PCOL = { P1: "#e5484d", P2: "#f08c2e", P3: "#e8b923", P4: "#3b82f6" };
+const SEGCOL = { HVC: "#c2479f", MVC: "#7c5ce6", LVC: "#38a3d6" };
+const SEV = { FIBER_CUT: "Critical", POWER_SITE_DOWN: "Critical", BBU_HANG: "Critical", SITE_ISOLATED: "Critical",
+  MAINS_FAILURE: "Major", MW_LINK_DOWN: "Major", RRU_FAULT: "Major", VSWR_DEGRADED: "Minor" };
+const SEVCOL = { Critical: "#e5484d", Major: "#f08c2e", Minor: "#9a96b8" };
+const FAULT = { FIBER_CUT: "Fiber cut", MW_LINK_DOWN: "MW link down", MAINS_FAILURE: "Mains failure", POWER_SITE_DOWN: "Down, no power",
+  RRU_FAULT: "RRU fault", BBU_HANG: "BBU hang", VSWR_DEGRADED: "High VSWR", SITE_ISOLATED: "Isolated" };
+const LAYERS = { fme: "FME offices", routes: "Routes", links: "Hub links", healthy: "Healthy sites" };
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmtM = (v) => (v == null ? "-" : `${(v / 1e6).toLocaleString(undefined, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}M`);
-const fmtN = (v) => (v == null ? "-" : Number(v).toLocaleString());
-const md = (text) => {
-  try { return DOMPurify.sanitize(marked.parse(text || "")); } catch (e) { return esc(text); }
-};
-
+const fmtM = (v) => (v == null ? "–" : `${(v / 1e6).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M`);
+const fmtN = (v) => (v == null ? "–" : Math.round(v).toLocaleString());
+const fmtTB = (gb) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
+const md = (t) => { try { return DOMPurify.sanitize(marked.parse(t || "")); } catch (e) { return esc(t); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function api(path, opts = {}) {
   const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.json();
 }
 const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}) });
+const incMeta = () => S.incidents.find((i) => i.incident_id === S.inc);
+const short = (sid) => sid.split("-").slice(1).join("-");
 
-/* ---------------- Map ---------------- */
-let map, layers = {};
-function initMap() {
-  map = L.map("map", { zoomControl: true, preferCanvas: false }).setView([-6.215, 106.83], 12);
-  // OpenStreetMap tiles; the "Dark" base layer is the same tiles with a CSS
-  // filter (no API key needed). Only tiles need internet; the app works without.
-  const osmOpts = { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' };
-  const dark = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", osmOpts);
-  const street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", osmOpts);
-  street.addTo(map);
-  $("map").classList.add("muted-tiles");
-  L.control.layers({ "Street": street, "Dark": dark }, {}, { position: "topright" }).addTo(map);
-  map.on("baselayerchange", (e) => {
-    $("map").classList.toggle("dark-tiles", e.name === "Dark");
-    $("map").classList.toggle("muted-tiles", e.name === "Street");
-  });
-  for (const k of ["base", "links", "routes", "depots", "tasks"]) layers[k] = L.layerGroup().addTo(map);
+function segbar(seg, big = false) {
+  const tot = (seg.HVC || 0) + (seg.MVC || 0) + (seg.LVC || 0) || 1;
+  return `<div class="segbar${big ? " big" : ""}">${["HVC", "MVC", "LVC"].map((k) =>
+    `<span style="width:${(100 * (seg[k] || 0)) / tot}%;background:${SEGCOL[k]}" title="${k} ${fmtN(seg[k])}"></span>`).join("")}</div>`;
+}
+function seglegend(seg) {
+  const tot = (seg.HVC || 0) + (seg.MVC || 0) + (seg.LVC || 0) || 1;
+  const names = { HVC: "High value", MVC: "Mid value", LVC: "Low value" };
+  return `<div class="seglegend">${["HVC", "MVC", "LVC"].map((k) =>
+    `<span><i style="background:${SEGCOL[k]}"></i><b>${k}</b> ${fmtN(seg[k])} <span class="muted">(${Math.round((100 * (seg[k] || 0)) / tot)}%, ${names[k]})</span></span>`).join("")}</div>`;
+}
+function toast(title, text, action) {
+  const div = document.createElement("div");
+  div.className = "toast";
+  div.innerHTML = `<b>${esc(title)}</b><p>${esc(text)}</p>${action ? `<button class="btn accent small">${esc(action.label)}</button>` : ""}`;
+  if (action) div.querySelector("button").addEventListener("click", () => { div.remove(); action.fn(); });
+  $("toasts").appendChild(div);
+  if (!action) setTimeout(() => div.remove(), 6000);
+  return div;
 }
 
-function drawBase() {
-  layers.base.clearLayers();
-  const restored = (S.view && S.view.restored_sites) || {};
-  const taskSites = new Set((S.plan?.tasks || []).flatMap((t) => t.affected_sites));
-  for (const s of S.network.sites) {
-    if (taskSites.has(s.site_id)) continue;
-    const isRestored = s.site_id in restored;
-    const m = L.circleMarker([s.lat, s.lon], {
-      radius: s.is_hub ? 4.5 : 3.5, color: isRestored ? "#3c8d5a" : "#7d8794",
-      fillColor: isRestored ? "#3c8d5a" : "#ffffff", fillOpacity: 1, weight: s.is_hub ? 1.5 : 1,
-    });
-    m.bindTooltip(`${esc(s.site_id)} ${esc(s.name)}${isRestored ? " - restored" : ""}${s.critical ? " - " + esc(s.critical) : ""}`);
-    m.addTo(layers.base);
+/* ================= Map ================= */
+let map, L_ = {};
+function initMap() {
+  map = L.map("map", { zoomControl: true }).setView([-6.215, 106.83], 12);
+  const opts = { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' };
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", opts).addTo(map);
+  $("map").classList.add("light-tiles");
+  for (const k of ["base", "links", "routes", "fme", "marks"]) L_[k] = L.layerGroup().addTo(map);
+}
+
+function taskVisible(t) {
+  if (S.filters.prio.has(t.priority)) return false;
+  if (S.step >= 4 && t.team_id && S.filters.teams.has(t.team_id)) return false;
+  return true;
+}
+
+function drawMap() {
+  Object.values(L_).forEach((l) => l.clearLayers());
+  if (!S.plan || !S.view) return;
+  const restored = S.view.restored_sites || {};
+  const region = incMeta().region_code;
+  const tasks = S.plan.tasks;
+  const affected = new Set(tasks.flatMap((t) => t.affected_sites));
+  const alarmSites = new Set(S.view.alarms.slice(0, S.step === 1 ? S.shownAlarms : 9999).map((a) => a.site_id));
+
+  // Healthy / restored sites.
+  if (!S.filters.layers.has("healthy") || S.step >= 5) {
+    for (const s of S.network.sites) {
+      if (s.region !== region || affected.has(s.site_id) || (S.step === 1 && alarmSites.has(s.site_id))) continue;
+      const ok = s.site_id in restored;
+      if (S.filters.layers.has("healthy") && !ok) continue;
+      L.circleMarker([s.lat, s.lon], { radius: ok ? 5 : 3, weight: 1, color: ok ? "#1f9d74" : "#9a96b8",
+        fillColor: ok ? "#1f9d74" : "#ffffff", fillOpacity: 1 })
+        .bindTooltip(`${esc(s.name)}${ok ? " · restored" : ""}`).addTo(L_.base);
+    }
   }
-  layers.depots.clearLayers();
-  const inc = S.incidents.find((i) => i.incident_id === S.inc);
+  const bounds = [];
+
+  if (S.step === 1) {
+    // Raw alarms, appearing as they stream in.
+    for (const a of S.view.alarms.slice(0, S.shownAlarms)) {
+      const s = S.sitesById[a.site_id];
+      const sev = SEV[a.fault] || "Major";
+      L.circleMarker([s.lat, s.lon], { radius: 7, weight: 2, color: SEVCOL[sev], fillColor: SEVCOL[sev], fillOpacity: 0.35 })
+        .bindTooltip(`${esc(s.name)} · ${esc(FAULT[a.fault] || a.fault)}`).addTo(L_.marks);
+      bounds.push([s.lat, s.lon]);
+    }
+  } else if (S.step === 2) {
+    // Impacted sites sized by subscribers; hub isolation links.
+    for (const t of tasks) {
+      if (!S.filters.layers.has("links")) drawLinks(t, "#c2479f");
+      const r = 6 + Math.sqrt(t.subscribers_affected) / 12;
+      L.circleMarker([t.lat, t.lon], { radius: Math.min(r, 22), weight: 2, color: "#c2479f", fillColor: "#c2479f", fillOpacity: 0.22 })
+        .bindTooltip(`${esc(t.site_name)} · ${fmtN(t.subscribers_affected)} subscribers`).addTo(L_.marks);
+      bounds.push([t.lat, t.lon]);
+    }
+  } else {
+    // Ranked P1–P4 markers (+ routes and FME offices from step 4).
+    if (S.step >= 4) drawRoutes();
+    for (const t of tasks) {
+      if (!taskVisible(t)) continue;
+      if (!S.filters.layers.has("links")) drawLinks(t, PCOL[t.priority]);
+      const size = Math.max(22, Math.min(34, 20 + t.impact_score / 7));
+      const cls = ["rank-icon", t.is_hub ? "hub" : "", S.newSites.has(t.site_id) ? "new" : ""].join(" ");
+      L.marker([t.lat, t.lon], { zIndexOffset: 1000 - t.rank, icon: L.divIcon({ className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+        html: `<div class="${cls}" style="width:${size}px;height:${size}px;background:${PCOL[t.priority]}">${S.step === 3 ? prioPos(t.task_id) : t.rank}</div>` }) })
+        .bindPopup(popupHtml(t)).on("click", () => selectTask(t.task_id, false)).addTo(L_.marks);
+      bounds.push([t.lat, t.lon]);
+    }
+  }
+  if (S.step >= 4 && !S.filters.layers.has("fme")) drawFme(region);
+  if (bounds.length && !S.fitted) { map.fitBounds(bounds, { padding: [50, 50], maxZoom: 13 }); S.fitted = true; }
+  drawLegend();
+}
+
+function drawLinks(t, color) {
+  if (t.affected_sites.length < 2) return;
+  for (const sid of t.affected_sites.slice(1)) {
+    const s = S.sitesById[sid];
+    L.polyline([[t.lat, t.lon], [s.lat, s.lon]], { color, weight: 1.5, dashArray: "4 5", opacity: 0.85 }).addTo(L_.links);
+    L.circleMarker([s.lat, s.lon], { radius: 5, color, weight: 2, fillColor: "#ffffff", fillOpacity: 1 })
+      .bindTooltip(`${esc(s.name)} · isolated by hub ${esc(t.site_name)}`).addTo(L_.links);
+  }
+}
+
+function drawRoutes() {
+  if (S.filters.layers.has("routes")) return;
+  for (const r of Object.values(S.plan.routes)) {
+    if (S.filters.teams.has(r.team_id)) continue;
+    const stops = r.stops.filter((st) => !S.filters.prio.has(st.priority));
+    if (!r.stops.length) continue;
+    const pts = [[r.start.lat, r.start.lon], ...r.stops.map((s) => [s.lat, s.lon])];
+    L.polyline(pts, { color: r.color, weight: 3.5, opacity: stops.length ? 0.95 : 0.25 }).addTo(L_.routes);
+    r.stops.forEach((s, i) => {
+      const a = pts[i], b = pts[i + 1];
+      L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], { interactive: false, icon: L.divIcon({ className: "", iconSize: null,
+        html: `<div class="seq-label" style="color:${r.color}">${esc(r.team_name.replace("Team ", ""))} ${s.sequence || "now"}</div>` }) }).addTo(L_.routes);
+    });
+  }
+}
+
+function drawFme(region) {
   for (const d of S.network.depots) {
-    const short = (d.name.match(/\(([^)]+)\)/) || [, d.name])[1];
-    const inRegion = !inc || d.region === inc.region_code;
-    const icon = L.divIcon({ className: "", iconSize: null, iconAnchor: [9, 9],
-      html: `<div class="fme-pin${inRegion ? "" : " off"}"><span class="fme-mark">FME</span><span class="fme-label">${esc(short)}</span></div>` });
-    L.marker([d.lat, d.lon], { icon, zIndexOffset: 2000 })
-      .bindPopup(() => fmePopup(d), { maxWidth: 320 })
-      .addTo(layers.depots);
+    if (d.region !== region) continue;
+    const name = (d.name.match(/\(([^)]+)\)/) || [, d.name])[1];
+    L.marker([d.lat, d.lon], { zIndexOffset: 2000, icon: L.divIcon({ className: "", iconSize: null, iconAnchor: [10, 9],
+      html: `<div class="fme-pin"><span class="fme-mark">FME</span><span class="fme-label">${esc(name)}</span></div>` }) })
+      .bindPopup(() => fmePopup(d), { maxWidth: 320 }).addTo(L_.fme);
   }
 }
 
 function fmePopup(d) {
   const teams = Object.values(S.teamsById).filter((t) => t.depot_id === d.depot_id);
-  const routes = (S.plan && S.plan.routes) || {};
-  const rows = teams.map((t) => {
-    const r = routes[t.team_id];
-    if (!r) return `<tr><td><span class="tl" style="background:${t.color}"></span>${esc(t.name)}</td><td colspan="3" class="sub">Not assigned to this incident</td></tr>`;
-    const stops = r.stops.map((st) => `${esc(st.site_id.split("-").slice(1).join("-"))}`).join(" → ") || "Idle";
-    return `<tr><td><span class="tl" style="background:${t.color}"></span>${esc(t.name)}</td><td class="num">${r.stops.length}</td><td class="num">${r.km}</td><td class="num">${esc(r.done_at || "–")}</td></tr>
-      <tr><td colspan="4" class="sub">${stops}</td></tr>`;
-  }).join("");
-  return `<div class="popup"><h4>${esc(d.name)}</h4>
-    <div class="sub">${esc(d.depot_id)} · ${teams.length} FME team(s) · ${esc(teams.flatMap((t) => t.capabilities).filter((v, i, a) => a.indexOf(v) === i).join(", "))}</div>
-    <table class="fme-table"><thead><tr><th>Team</th><th class="num">Stops</th><th class="num">km</th><th class="num">Done</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-}
-
-function drawPlan() {
-  layers.tasks.clearLayers(); layers.links.clearLayers(); layers.routes.clearLayers();
-  if (!S.plan) return;
-  const bounds = [];
-  // Isolated downstream sites: dashed link to the hub.
-  for (const t of S.plan.tasks) {
-    if (t.affected_sites.length > 1) {
-      for (const sid of t.affected_sites.slice(1)) {
-        const s = S.sitesById[sid];
-        L.polyline([[t.lat, t.lon], [s.lat, s.lon]], { color: PCOL[t.priority], weight: 1.5, dashArray: "4 5", opacity: 0.8 }).addTo(layers.links);
-        L.circleMarker([s.lat, s.lon], { radius: 5, color: PCOL[t.priority], fillColor: "#fff", fillOpacity: 1, weight: 2 })
-          .bindTooltip(`${esc(sid)} ${esc(s.name)} - isolated by hub ${esc(t.site_id)}`).addTo(layers.links);
-        bounds.push([s.lat, s.lon]);
-      }
-    }
-  }
-  // Team routes.
-  const legendTeams = [];
-  for (const r of Object.values(S.plan.routes)) {
-    legendTeams.push(`<div><span class="tl" style="background:${r.color}"></span>${esc(r.team_name)} · ${r.stops.length} stops · ${r.km} km</div>`);
-    if (!r.stops.length) continue;
-    const pts = [[r.start.lat, r.start.lon], ...r.stops.map((s) => [s.lat, s.lon])];
-    L.polyline(pts, { color: "#fff", weight: 6, opacity: 0.8 }).addTo(layers.routes);
-    L.polyline(pts, { color: r.color, weight: 3, opacity: 0.95 }).addTo(layers.routes);
-    r.stops.forEach((s, i) => {
-      const a = pts[i], b = pts[i + 1];
-      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      L.marker(mid, { interactive: false, icon: L.divIcon({ className: "", html: `<div class="seq-label" style="color:${r.color}">${esc(r.team_name.replace("Team ", ""))} ${s.sequence || "now"}</div>`, iconSize: null }) }).addTo(layers.routes);
-    });
-  }
-  $("legendTeams").innerHTML = legendTeams.join("");
-  // Task markers with rank numbers.
-  for (const t of S.plan.tasks) {
-    const size = Math.max(20, Math.min(32, 19 + t.impact_score / 8));
-    const cls = ["rank-icon", t.priority, t.is_hub ? "hub" : ""].join(" ");
-    const icon = L.divIcon({ className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2],
-      html: `<div class="${cls}" style="width:${size}px;height:${size}px;background:${PCOL[t.priority]}">${t.rank}</div>` });
-    const m = L.marker([t.lat, t.lon], { icon, zIndexOffset: 1000 - t.rank });
-    m.bindPopup(popupHtml(t));
-    m.on("click", () => selectTask(t.task_id, false));
-    m.addTo(layers.tasks);
-    t._marker = m;
-    bounds.push([t.lat, t.lon]);
-  }
-  if (bounds.length && !S._fitted) { map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 }); S._fitted = true; }
+  return `<div class="popup"><h4>${esc(d.name)}</h4>${teams.map((t) => {
+    const r = S.plan.routes[t.team_id];
+    if (!r) return `<div class="sub">${esc(t.name)} · not on this incident</div>`;
+    return `<div style="margin-top:6px"><b style="color:${t.color}">${esc(t.name)}</b> <span class="sub">${r.stops.length} stops · ${r.km} km · done ${esc(r.done_at || "–")}</span>
+      <div class="sub">${r.stops.map((s) => esc(short(s.site_id))).join(" → ") || "Idle"}</div></div>`;
+  }).join("")}</div>`;
 }
 
 function popupHtml(t) {
-  return `<div class="popup"><h4><span class="pri ${t.priority}">${t.priority}</span> ${t.rank}. ${esc(t.site_name)}</h4>
-    <div class="sub">${esc(t.site_id)} · ${esc(t.fault_label)}</div>
-    <div>${esc(actionText(t))} · restore ${esc(t.eta_restore || "-")}</div>
-    <ul>${t.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>`;
+  return `<div class="popup"><h4><span class="pri ${t.priority}">${t.priority}</span> ${S.step === 3 ? prioPos(t.task_id) : t.rank}. ${esc(t.site_name)}</h4>
+    <div class="sub">${esc(FAULT[t.fault] || t.fault)} · ${fmtN(t.subscribers_affected)} subs · ${t.traffic_gb_h} GB/h</div>
+    <ul>${t.reasons.slice(0, 4).map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>`;
 }
 
-function actionKind(t) {
-  return { DISPATCH: "Dispatch", REMOTE_RESET: "Remote, no truck roll", IN_PROGRESS: "In progress",
-    BLOCKED: "Access blocked", NO_CAPABLE_TEAM: "No capable team" }[t.action] || t.action;
+/* ---------- Filterable legend ---------- */
+function chip(group, key, label, swatch, off) {
+  return `<button class="fchip${off ? " off" : ""}" data-g="${group}" data-k="${esc(key)}">${swatch}${esc(label)}</button>`;
+}
+function drawLegend() {
+  const lg = $("legend");
+  if (!S.plan) { lg.innerHTML = ""; return; }
+  const groups = [];
+  if (S.step === 1) {
+    groups.push(`<div class="lg-group"><span class="lg-title">Severity</span>${["Critical", "Major", "Minor"].map((k) =>
+      `<span class="fchip"><i style="background:${SEVCOL[k]}"></i>${k}</span>`).join("")}</div>`);
+  } else if (S.step === 2) {
+    groups.push(`<div class="lg-group"><span class="lg-title">Impact</span><span class="fchip"><i style="background:#c2479f"></i>Impacted site (size = subscribers)</span>
+      ${chip("layers", "links", "Hub links", '<i class="bar" style="background:#c2479f"></i>', S.filters.layers.has("links"))}</div>`);
+  } else {
+    const counts = S.plan.summary.priority_counts;
+    groups.push(`<div class="lg-group"><span class="lg-title">Priority</span>${["P1", "P2", "P3", "P4"].map((p) =>
+      chip("prio", p, `${p} · ${counts[p]}`, `<i style="background:${PCOL[p]}"></i>`, S.filters.prio.has(p))).join("")}
+      <button class="link" data-g="prio" data-k="__only_P1">Only P1</button><button class="link" data-g="all" data-k="">Show all</button></div>`);
+    if (S.step >= 4) {
+      groups.push(`<div class="lg-group"><span class="lg-title">Teams</span>${Object.values(S.plan.routes).map((r) =>
+        chip("teams", r.team_id, `${r.team_name.replace("Team ", "")} · ${r.stops.length}`, `<i class="bar" style="background:${r.color}"></i>`, S.filters.teams.has(r.team_id))).join("")}</div>`);
+    }
+    const layerKeys = S.step >= 4 ? ["fme", "routes", "links", "healthy"] : ["links", "healthy"];
+    groups.push(`<div class="lg-group"><span class="lg-title">Layers</span>${layerKeys.map((k) =>
+      chip("layers", k, LAYERS[k], k === "fme" ? '<i class="sq" style="background:linear-gradient(90deg,#7c5ce6,#c2479f)"></i>' : k === "healthy" ? '<i style="background:#9a96b8"></i>' : '<i class="bar" style="background:#7a7699"></i>', S.filters.layers.has(k))).join("")}</div>`);
+  }
+  lg.innerHTML = groups.join("");
+}
+function onLegendClick(e) {
+  const b = e.target.closest("[data-g]");
+  if (!b || !b.dataset.g) return;
+  const g = b.dataset.g, k = b.dataset.k;
+  if (g === "all") { S.filters.prio.clear(); S.filters.teams.clear(); S.filters.layers = new Set(["healthy"]); }
+  else if (k === "__only_P1") { S.filters.prio = new Set(["P2", "P3", "P4"]); }
+  else { const set = S.filters[g]; set.has(k) ? set.delete(k) : set.add(k); }
+  drawMap(); renderStep(false);
 }
 
-function actionText(t) {
-  if (t.action === "DISPATCH") return `${t.team_name} #${t.sequence}`;
-  if (t.action === "REMOTE_RESET") return "NOC remote reset";
-  if (t.action === "IN_PROGRESS") return `${t.team_name} (working)`;
-  if (t.action === "BLOCKED") return "Blocked";
-  return "No capable team";
+/* ================= Steps ================= */
+function renderStepper() {
+  $("stepper").innerHTML = STEPS.map((s) => `<button class="step-btn ${s.n === S.step ? "active" : s.n < S.step ? "done" : ""}" data-step="${s.n}">
+    <span class="sn">${s.n < S.step ? "✓" : s.n}</span><span class="sl"><b>${s.title}</b><span>${s.sub}</span></span></button>`).join("");
+  $("stepCount").textContent = `Step ${S.step} of ${STEPS.length}`;
+  $("btnPrev").disabled = S.step === 1;
+  $("btnNext").textContent = S.step < 6 ? `Next: ${STEPS[S.step].title}` : "Restart story";
 }
 
-/* ---------------- Fix list ---------------- */
-function renderPlan() {
-  const p = S.plan;
-  if (!p) return;
-  $("planMeta").textContent = `${p.plan_id} · ${p.teams_used.length} teams · computed at ${p.now_clock}${p.dispatched ? " · dispatched" : " · not dispatched"}`;
-  $("fixBody").innerHTML = p.tasks.map((t) => `
-    <tr data-task="${esc(t.task_id)}" class="${S.selected === t.task_id ? "sel" : ""}">
-      <td class="num">${t.rank}</td>
-      <td><span class="pri ${t.priority}">${t.priority}</span><div class="sub">${t.priority_score}</div></td>
-      <td><span class="site-name">${esc(t.site_name)}</span>${t.critical ? '<span class="flag crit">Critical</span>' : ""}${t.is_hub && t.affected_sites.length > 1 ? `<span class="flag">Hub +${t.affected_sites.length - 1}</span>` : ""}<div class="sub">${esc(t.site_id)}</div></td>
-      <td>${esc(FAULT_NAMES[t.fault] || t.fault)}${t.battery_remaining_h != null ? `<div class="sub">Battery ${t.battery_remaining_h} h</div>` : ""}</td>
-      <td>${esc(actionText(t))}<div class="assign-kind ${t.action}">${esc(actionKind(t))}</div></td>
-      <td class="num">${esc(t.eta_restore || "–")}</td>
-      <td class="num">${fmtM(t.impact_rate_idr_h.total)}</td>
-      <td>${t.action === "REMOTE_RESET" ? `<button class="row-btn" data-reset="${esc(t.site_id)}">Reset</button>` : `<button class="row-btn" data-restore="${esc(t.site_id)}" title="Mark this site restored">Restored</button>`}</td>
-    </tr>`).join("");
-  const s = p.summary, e = s.expected;
-  $("kSites").textContent = `${s.sites_down_now}`;
-  $("kSitesSub").textContent = `of ${s.tasks} fault tasks · ${s.sites_affected} sites affected`;
-  $("kSubs").textContent = fmtN(s.subscribers_affected);
-  $("kRate").textContent = `IDR ${fmtM(s.impact_rate_idr_h)}`;
-  $("kRateSub").textContent = `per hour (revenue ${fmtM(s.revenue_rate_idr_h)})`;
-  $("kPrio").innerHTML = ["P1", "P2", "P3", "P4"].map((k) => `<span>${s.priority_counts[k]}</span>`).join("");
-  $("kRestore").textContent = `${e.all_restored_by_h} h`;
-  $("kRestoreSub").textContent = `Critical sites ${e.critical_outage_h} h down · ${e.km_driven} km`;
+async function goStep(n) {
+  S.step = Math.max(1, Math.min(6, n));
+  S.selected = null; S.fitted = false;
+  if (S.step >= 2 && !S.streamed) { S.streamed = true; S.shownAlarms = S.view.alarms.length; }
+  if (S.step === 6 && !S.compare) S.compare = await post(`/api/compare/${S.inc}`, { weights: S.weights, team_ids: S.teamIds });
+  renderStepper(); drawMap(); renderStep(true);
 }
 
+function head(eyebrow, title, lead) {
+  return `<div class="eyebrow">${eyebrow}</div><h2>${title}</h2><p class="lead">${lead}</p>`;
+}
+const PORDER = { P1: 0, P2: 1, P3: 2, P4: 3 };
+function prioList() {
+  return [...S.plan.tasks].sort((a, b) => PORDER[a.priority] - PORDER[b.priority] || b.priority_score - a.priority_score || a.rank - b.rank);
+}
+function prioPos(taskId) { return prioList().findIndex((t) => t.task_id === taskId) + 1; }
+const fixTasks = () => prioList().filter(taskVisible);
+
+function renderStep(animate) {
+  const fn = [null, stepAlarm, stepTicket, stepPrioritize, stepDispatch, stepMonitor, stepOutcome][S.step];
+  const body = $("stepBody");
+  const scroll = body.scrollTop;
+  body.innerHTML = `<div class="${animate ? "fade-in" : ""}">${fn()}</div>`;
+  if (!animate) body.scrollTop = scroll;
+  if (S.step === 3 && S.selected) renderDetail();
+}
+
+/* Step 1: alarm console */
+function stepAlarm() {
+  const inc = S.view.incident, alarms = S.view.alarms;
+  const notif = `<div class="card notif"><div class="bell"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+    <div><b>New incident notification · ${esc(S.view.status.clock_now)}</b><p>${esc(inc.title)} — ${alarms.length} alarms in ${esc(inc.region)}.</p>
+    ${S.streamed || S.streaming ? "" : '<button class="btn accent small" id="btnStream">Open alarm console</button>'}</div></div>`;
+  if (!S.streamed && !S.streaming) return head("Step 1 · Input", "Alarm console", "An incident starts as a notification from the network management system.") + notif;
+  const shown = alarms.slice(0, S.shownAlarms);
+  const sevCount = { Critical: 0, Major: 0, Minor: 0 };
+  shown.forEach((a) => sevCount[SEV[a.fault] || "Major"]++);
+  return head("Step 1 · Input", "Alarm console", "Raw alarms as they arrive — before any correlation.") + notif +
+    `<h4>Alarms received</h4><table><thead><tr><th>Time</th><th>Severity</th><th>Site</th><th>Alarm</th></tr></thead><tbody>${shown.map((a) =>
+      `<tr class="alarm-row"><td>${esc(a.raised_at)}</td><td><span class="sev ${SEV[a.fault] || "Major"}">${SEV[a.fault] || "Major"}</span></td>
+       <td>${esc(S.sitesById[a.site_id].name)}<div class="sub">${esc(a.site_id)}</div></td><td>${esc(a.label)}</td></tr>`).join("")}</tbody></table>
+    <div class="counts"><span><b>${shown.length}</b> of ${alarms.length} alarms</span><span class="sev Critical">${sevCount.Critical} critical</span>
+    <span class="sev Major">${sevCount.Major} major</span><span class="sev Minor">${sevCount.Minor} minor</span></div>`;
+}
+async function streamAlarms() {
+  if (S.streaming) return;
+  S.streaming = true; S.shownAlarms = 0; S.fitted = false;
+  const n = S.view.alarms.length;
+  for (let i = 1; i <= n; i++) {
+    if (S.step !== 1 || !S.streaming) break;
+    S.shownAlarms = i;
+    if (i === 1) S.fitted = false;
+    drawMap(); renderStep(false);
+    const body = $("stepBody"); body.scrollTop = body.scrollHeight;
+    await sleep(160);
+  }
+  S.streaming = false; S.streamed = true; S.shownAlarms = n;
+  if (S.step === 1) { S.fitted = false; drawMap(); renderStep(false); }
+}
+
+/* Step 2: incident ticket */
+function stepTicket() {
+  const v = S.view, p = S.plan, sm = p.summary, inc = v.incident;
+  const hubs = p.tasks.filter((t) => t.is_hub && t.affected_sites.length > 1);
+  const power = p.tasks.filter((t) => t.domain === "power");
+  const onBattery = power.filter((t) => t.battery_remaining_h != null && !t.down_now);
+  const ran = p.tasks.filter((t) => t.domain === "ran");
+  const tx = p.tasks.filter((t) => t.domain === "transmission" && !(t.is_hub && t.affected_sites.length > 1));
+  const causes = [
+    ...hubs.map((t) => `<div class="cause"><span class="dot" style="background:#c2479f"></span><div><b>${esc(t.site_name)}</b> ${esc(FAULT[t.fault])} — hub isolates ${t.affected_sites.length - 1} more site(s)</div></div>`),
+    power.length ? `<div class="cause"><span class="dot" style="background:#f08c2e"></span><div><b>PLN power</b> — ${power.length} sites, ${onBattery.length} still on battery</div></div>` : "",
+    tx.length ? `<div class="cause"><span class="dot" style="background:#7c5ce6"></span><div><b>Transmission</b> — ${tx.length} link fault(s)</div></div>` : "",
+    ran.length ? `<div class="cause"><span class="dot" style="background:#38a3d6"></span><div><b>RAN equipment</b> — ${ran.length} fault(s)${ran.some((t) => t.action === "REMOTE_RESET") ? ", 1 fixable remotely" : ""}</div></div>` : "",
+  ].join("");
+  const blocked = inc.blocked_sites || [];
+  const sitesSorted = [...p.tasks].sort((a, b) => (a.alarm_id > b.alarm_id ? 1 : -1));
+  return head("Step 2 · Ticket", "Incident ticket", `${v.alarms.length} alarms were correlated into ${p.tasks.length} faults and one ticket.`) +
+    `<div class="card"><div class="ticket-head"><div><div class="ticket-id">${esc(inc.incident_id)}</div><b>${esc(inc.title)}</b></div>
+      <div><span class="pill open">Open</span> <span class="pill crit">Critical</span></div></div>
+      <dl class="meta"><dt>Detected</dt><dd>${esc(inc.detected_at.slice(11, 16))} WIB</dd><dt>Region</dt><dd>${esc(inc.region)}</dd>
+      <dt>Alarms → faults</dt><dd>${v.alarms.length} → ${p.tasks.length}</dd>${blocked.length ? `<dt>Access</dt><dd>${blocked.map((b) => esc(short(b.site_id)) + ": " + esc(b.reason)).join("; ")}</dd>` : ""}</dl></div>
+    <h4>Root causes</h4><div class="card">${causes}</div>
+    <h4>Who is impacted</h4>
+    <div class="bignums"><div class="bn hl"><div class="l">Subscribers impacted now</div><div class="v">${fmtN(sm.subscribers_affected)}</div><div class="s">+${fmtN(sm.subscribers_at_risk)} at risk on battery</div></div>
+      <div class="bn"><div class="l">Business impact</div><div class="v">IDR ${fmtM(sm.impact_rate_idr_h)}</div><div class="s">per hour · revenue ${fmtM(sm.revenue_rate_idr_h)}</div></div>
+      <div class="bn"><div class="l">Traffic lost</div><div class="v">${fmtTB(sm.traffic_gb_h_down)}</div><div class="s">per hour</div></div></div>
+    <div class="card" style="margin-top:10px"><div class="row-between"><b>Customer segments impacted</b><span class="sub">subscribers on sites down now</span></div>
+      <div style="margin-top:8px">${segbar(sm.segments_down, true)}</div>${seglegend(sm.segments_down)}</div>
+    <h4>Impacted sites (${p.tasks.length} faults, not yet prioritized)</h4>
+    <table><thead><tr><th>Site</th><th>Fault</th><th>Status</th><th class="num">Subscribers</th></tr></thead><tbody>${sitesSorted.map((t) =>
+      `<tr><td>${esc(t.site_name)}${t.critical ? '<span class="flag crit">Critical</span>' : ""}${t.affected_sites.length > 1 ? `<span class="flag">+${t.affected_sites.length - 1} isolated</span>` : ""}<div class="sub">${esc(t.site_id)}</div></td>
+       <td>${esc(FAULT[t.fault] || t.fault)}</td>
+       <td>${t.battery_remaining_h != null ? `<span class="status next">Battery ${t.battery_remaining_h} h</span>` : '<span class="status block">Down</span>'}</td>
+       <td class="num">${fmtN(t.subscribers_affected)}<div class="seg-mini" style="margin-left:auto">${segbar(t.segments)}</div></td></tr>`).join("")}</tbody></table>`;
+}
+
+/* Step 3: prioritization */
+function stepPrioritize() {
+  const p = S.plan, list = fixTasks();
+  const hidden = p.tasks.length - list.length;
+  return head("Step 3 · Decide", "Prioritized fix list", "P1 first. Priority blends business impact with value restored per hour of work, so distance counts. Click a row for the reasons.") +
+    `<div class="chips">${["P1", "P2", "P3", "P4"].map((k) => chip("prio", k, `${k} · ${p.summary.priority_counts[k]}`, `<i style="background:${PCOL[k]}"></i>`, S.filters.prio.has(k))).join("")}
+      <button class="link" data-g="prio" data-k="__only_P1">Only P1</button>${hidden ? `<button class="link" data-g="all" data-k="">Show all (${hidden} hidden)</button>` : ""}</div>
+    <table style="margin-top:8px"><thead><tr><th class="num">#</th><th>Pri</th><th>Site</th><th>Traffic now</th><th class="num">Subscribers</th><th class="num">IDR/h</th></tr></thead>
+    <tbody>${list.map((t) => `<tr class="click${S.selected === t.task_id ? " sel" : ""}" data-task="${esc(t.task_id)}">
+      <td class="num">${prioPos(t.task_id)}</td><td><span class="pri ${t.priority}">${t.priority}</span></td>
+      <td>${esc(t.site_name)}${t.critical ? '<span class="flag crit">Critical</span>' : ""}${t.is_hub && t.affected_sites.length > 1 ? `<span class="flag">Hub +${t.affected_sites.length - 1}</span>` : ""}
+        <div class="sub">${esc(FAULT[t.fault] || t.fault)}${t.battery_remaining_h != null ? ` · battery ${t.battery_remaining_h} h` : ""}</div></td>
+      <td>${t.traffic_gb_h} GB/h<div class="sub">${fmtTB(t.daily_traffic_gb)}/day</div></td>
+      <td class="num">${fmtN(t.subscribers_affected)}<div class="sub">HVC ${fmtN(t.segments.HVC)}</div></td>
+      <td class="num">${fmtM(t.impact_rate_idr_h.total)}</td></tr>`).join("")}</tbody></table>
+    <div id="detail"></div>
+    <details class="tune"><summary>Adjust business weights</summary>
+      ${slider("wRev", "Revenue at risk", S.weights.revenue, 0, 3, 0.1)}${slider("wChurn", "Churn exposure", S.weights.churn, 0, 3, 0.1)}
+      ${slider("wSla", "Enterprise SLA", S.weights.sla, 0, 3, 0.1)}${slider("wCrit", "Critical-site penalty (IDR M/h)", S.weights.critical_penalty_idr_h / 1e6, 0, 60, 1)}
+      <div style="margin-top:10px"><button class="btn accent small" id="btnApplyTune">Apply and re-rank</button></div></details>`;
+}
+function slider(id, label, val, min, max, step) {
+  return `<label class="slider"><span>${label}</span><output id="${id}v">${val}</output><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
+}
 function selectTask(taskId, fly = true) {
   S.selected = taskId;
   const t = S.plan.tasks.find((x) => x.task_id === taskId);
-  document.querySelectorAll("#fixBody tr").forEach((tr) => tr.classList.toggle("sel", tr.dataset.task === taskId));
   if (!t) return;
-  if (fly) { map.flyTo([t.lat, t.lon], 14, { duration: 0.6 }); setTimeout(() => t._marker && t._marker.openPopup(), 650); }
-  const d = $("taskDetail");
-  d.hidden = false;
+  if (S.step !== 3) return;
+  document.querySelectorAll("#stepBody tr[data-task]").forEach((tr) => tr.classList.toggle("sel", tr.dataset.task === taskId));
+  renderDetail();
+  if (fly) map.flyTo([t.lat, t.lon], 14, { duration: 0.6 });
+}
+function renderDetail() {
+  const t = S.plan.tasks.find((x) => x.task_id === S.selected);
+  const el = $("detail");
+  if (!t || !el) return;
   const r = t.impact_rate_idr_h;
-  d.innerHTML = `<h4><span class="pri ${t.priority}">${t.priority}</span> ${t.rank}. ${esc(t.site_name)} <span class="sub">${esc(t.site_id)} · ${esc(t.area)}</span></h4>
-    <div>${esc(t.fault_label)} · ${esc(actionText(t))} · arrive ${esc(t.eta_arrival || "–")} · restore ${esc(t.eta_restore || "–")}${t.travel_km != null ? ` · ${t.travel_km} km` : ""} · ${esc(t.sop || "")}</div>
-    <dl>
-      <dt>Priority score</dt><dd>${t.priority_score}</dd><dt>Revenue</dt><dd>IDR ${fmtM(r.revenue)}/h</dd>
-      <dt>Impact score</dt><dd>${t.impact_score}</dd><dt>Churn</dt><dd>IDR ${fmtM(r.churn)}/h</dd>
-      <dt>Field efficiency</dt><dd>${t.fix_score}</dd><dt>SLA</dt><dd>IDR ${fmtM(r.sla)}/h</dd>
-      <dt>Urgency</dt><dd>${t.urgency}</dd><dt>Subscribers</dt><dd>${fmtN(t.subscribers_affected)}</dd>
-    </dl>
-    <ul>${t.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  el.innerHTML = `<div class="card detail fade-in"><b><span class="pri ${t.priority}">${t.priority}</span> ${prioPos(t.task_id)}. ${esc(t.site_name)}</b>
+    <span class="sub"> · ${esc(t.fault_label)}</span>
+    <dl class="kv"><dt>Traffic now</dt><dd>${t.traffic_gb_h} GB/h</dd><dt>Revenue</dt><dd>IDR ${fmtM(r.revenue)}/h</dd>
+      <dt>Subscribers</dt><dd>${fmtN(t.subscribers_affected)}</dd><dt>Churn</dt><dd>IDR ${fmtM(r.churn)}/h</dd>
+      <dt>Priority score</dt><dd>${t.priority_score}</dd><dt>SLA</dt><dd>IDR ${fmtM(r.sla)}/h</dd></dl>
+    <div style="margin-top:8px">${segbar(t.segments)}</div>${seglegend(t.segments)}
+    <ul class="why">${t.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
 }
 
-/* ---------------- Bottom line ---------------- */
-function renderCompare() {
+/* Step 4: dispatch */
+function stepDispatch() {
+  const p = S.plan, region = incMeta().region_code, disp = S.view.dispatch;
+  const offices = S.network.depots.filter((d) => d.region === region);
+  const remote = p.tasks.filter((t) => t.action === "REMOTE_RESET");
+  const blocked = p.tasks.filter((t) => t.action === "BLOCKED" || t.action === "NO_CAPABLE_TEAM");
+  const nTeams = Object.values(p.routes).filter((r) => r.stops.length).length;
+  const officeCards = offices.map((d) => {
+    const teams = Object.values(p.routes).filter((r) => r.depot_id === d.depot_id);
+    if (!teams.length) return "";
+    const name = (d.name.match(/\(([^)]+)\)/) || [, d.name])[1];
+    return `<div class="card office"><div class="office-head"><b>FME ${esc(name)}</b><span class="sub">${teams.length} team(s)</span></div>${teams.map((r) =>
+      `<div class="team-row${S.filters.teams.has(r.team_id) ? " muted" : ""}"><div class="tn"><i style="background:${r.color}"></i>${esc(r.team_name)}
+        <span class="sub">${esc(r.capabilities.join(", "))} · ${r.stops.length} stops · ${r.km} km · done ${esc(r.done_at || "–")}</span></div>
+        <div class="route">${r.stops.length ? r.stops.map((s, i) => `${i ? '<span class="arr">→</span>' : ""}<span class="stop"><span class="pri ${s.priority}">${s.priority}</span>${esc(S.sitesById[s.site_id].name)}</span>`).join("") : '<span class="sub">Idle — standby</span>'}</div></div>`).join("")}</div>`;
+  }).join("");
+  return head("Step 4 · Act", "Dispatch FME teams", "Each FME office sends its teams along a route ordered by value restored per hour. Map numbers now show the fix order.") +
+    officeCards +
+    (remote.length ? `<h4>Remote first — no truck roll</h4><div class="card">${remote.map((t) => `<div class="row-between"><span>${esc(t.site_name)} · ${esc(FAULT[t.fault])}</span>
+      <button class="btn small" data-reset="${esc(t.site_id)}">Remote reset</button></div>`).join("")}</div>` : "") +
+    (blocked.length ? `<h4>Not dispatched</h4><div class="card">${blocked.map((t) => `<div>${esc(t.site_name)} — <span class="status block">${esc(t.reasons[0] || "blocked")}</span></div>`).join("")}</div>` : "") +
+    `<div class="approve-box"><b>Operator approval</b><div class="small" style="margin-top:4px">${disp ? `Dispatched (${esc(disp.plan_id)}) at T+${disp.dispatched_at_min} min.` : `Send work orders to ${nTeams} FME teams.`}</div>
+      <div class="row-between"><button class="btn ghost small" data-ask="Write the field work orders for every team and dispatch them after my approval.">Let STEVIA dispatch</button>
+      <button class="btn accent" id="btnDispatch">${disp ? "Re-dispatch plan" : "Approve & dispatch"}</button></div></div>`;
+}
+
+/* Step 5: monitor */
+function stepMonitor() {
+  const v = S.view, p = S.plan, st = v.status;
+  const restored = Object.keys(v.restored_sites || {});
+  const total = restored.length + new Set(p.tasks.flatMap((t) => t.affected_sites)).size;
+  const pct = total ? Math.round((100 * restored.length) / total) : 0;
+  const inProg = p.tasks.filter((t) => t.action === "IN_PROGRESS");
+  const next = Object.values(p.routes).map((r) => r.stops.find((s) => s.sequence >= 1)).filter(Boolean);
+  return head("Step 5 · Monitor", "Live incident", "Advance time, inject a new alarm, confirm fixes — STEVIA re-plans and keeps teams on their current job.") +
+    `<div class="card"><div class="row-between"><b>Restoration progress</b><span>${restored.length} / ${total} sites</span></div>
+      <div class="progress"><span style="width:${pct}%"></span></div>
+      <div class="controls-row"><button class="btn small" id="btnAdvance">+30 min</button>
+        <button class="btn small" id="btnInject" ${st.scripted_alarms_pending ? "" : "disabled"}>New alarm${st.scripted_alarms_pending ? ` (${st.scripted_alarms_pending})` : ""}</button>
+        <button class="btn small" id="btnReplan">Re-plan</button><button class="btn ghost small" id="btnReset">Reset incident</button></div>
+      ${v.dispatch ? "" : '<div class="sub" style="margin-top:8px">Tip: dispatch the plan in step 4 first so teams start moving when time advances.</div>'}</div>
+    <h4>Work in progress</h4>
+    <table><thead><tr><th>Site</th><th>Team</th><th>Status</th><th>Restore</th><th></th></tr></thead><tbody>
+      ${inProg.map((t) => row5(t, '<span class="status prog">On site</span>')).join("")}
+      ${next.map((s) => { const t = p.tasks.find((x) => x.site_id === s.site_id && x.action === "DISPATCH"); return t ? row5(t, '<span class="status next">Next</span>') : ""; }).join("")}
+      ${restored.map((sid) => `<tr><td>${esc(S.sitesById[sid].name)}</td><td class="sub">–</td><td><span class="status ok">Restored</span></td><td class="sub">T+${v.restored_sites[sid]} min</td><td></td></tr>`).join("")}
+    </tbody></table>
+    <h4>Event log</h4><ul class="events">${(v.events || []).slice().reverse().slice(0, 8).map((e) => `<li><span class="t">T+${e.at_min} min</span><span>${esc(e.text)}</span></li>`).join("") || '<li class="muted">No events yet.</li>'}</ul>`;
+}
+function row5(t, status) {
+  return `<tr><td><span class="pri ${t.priority}">${t.priority}</span> ${esc(t.site_name)}${S.newSites.has(t.site_id) ? '<span class="flag crit">New</span>' : ""}</td>
+    <td>${esc(t.team_name || "–")}</td><td>${status}</td><td>${esc(t.eta_restore || "–")}</td>
+    <td><button class="btn small ghost" data-restore="${esc(t.site_id)}">Restored</button></td></tr>`;
+}
+
+/* Step 6: outcome */
+function stepOutcome() {
   const c = S.compare;
-  if (!c) return;
-  const res = c.results, sv = c.savings_vs;
-  const t = sv.traffic_only, f = sv.fifo;
-  const crit = res.traffic_only.critical_outage_h - res.optimized.critical_outage_h;
-  $("headline").innerHTML = `This plan avoids <b>IDR ${fmtM(t.impact_saved_idr)}</b> (${t.impact_saved_pct}%) of business impact vs traffic-only ranking
-    and <b>IDR ${fmtM(f.impact_saved_idr)}</b> (${f.impact_saved_pct}%) vs first-come-first-served,
-    saving <b>${fmtN(t.subscriber_hours_saved)}</b> subscriber-hours${crit > 0 ? ` and cutting critical-site outage by <b>${crit.toFixed(1)} h</b>` : ""}.`;
-  $("kSaved").textContent = `IDR ${fmtM(t.impact_saved_idr)}`;
-  $("kSavedSub").textContent = `${t.impact_saved_pct}% · ${fmtN(t.subscriber_hours_saved)} sub-hours`;
-  const best = Math.min(...Object.values(res).map((r) => r.total_impact_idr));
-  $("cmpBody").innerHTML = Object.entries(res).map(([k, r]) => `<tr class="${r.total_impact_idr === best ? "best" : ""}">
-    <td>${esc(r.label)}</td><td>${fmtM(r.total_impact_idr)}</td><td>${fmtM(r.revenue_lost_idr)}</td><td>${fmtM(r.churn_exposure_idr)}</td>
-    <td>${fmtM(r.sla_penalty_idr)}</td><td>${fmtN(r.subscriber_hours)}</td><td>${r.critical_outage_h}</td><td>${r.all_restored_by_h} h</td><td>${r.km_driven}</td></tr>`).join("");
-  $("cmpNote").textContent = c.note;
-
-  const labels = Object.values(res).map((r) => r.label.replace(" (impact + distance)", ""));
-  const ds = [
-    { label: "Revenue lost", data: Object.values(res).map((r) => r.revenue_lost_idr / 1e6), backgroundColor: "#1f3a5f" },
-    { label: "Churn exposure", data: Object.values(res).map((r) => r.churn_exposure_idr / 1e6), backgroundColor: "#6d8fb5" },
-    { label: "SLA penalty", data: Object.values(res).map((r) => r.sla_penalty_idr / 1e6), backgroundColor: "#c3d2e3" },
-  ];
-  const axis = { ticks: { color: "#6b7684" }, grid: { color: "#eceff2" } };
-  if (S.charts.bars) S.charts.bars.destroy();
-  S.charts.bars = new Chart($("chartBars"), {
-    type: "bar", data: { labels, datasets: ds },
-    options: { responsive: true, plugins: { legend: { labels: { color: "#4a5563", boxWidth: 10 } }, title: { display: true, text: "Business impact by dispatch strategy (IDR M)", color: "#1c2530", font: { weight: "600" } } },
-      scales: { x: { ...axis, stacked: true }, y: { ...axis, stacked: true } } },
-  });
-  const colors = { optimized: "#1f3a5f", fifo: "#a4adb8", nearest: "#7f8b99", traffic_only: "#c62828" };
-  if (S.charts.line) S.charts.line.destroy();
-  S.charts.line = new Chart($("chartLine"), {
-    type: "line",
-    data: { labels: c.timeline.clock, datasets: Object.entries(c.timeline.series).map(([k, v]) => ({
-      label: res[k].label.replace(" (impact + distance)", ""), data: v.map((x) => x / 1e6), borderColor: colors[k], backgroundColor: colors[k],
-      borderWidth: k === "optimized" ? 2.5 : 1.5, borderDash: k === "optimized" ? [] : [4, 3], pointRadius: 0, tension: 0.25 })) },
-    options: { responsive: true, plugins: { legend: { labels: { color: "#4a5563", boxWidth: 10 } }, title: { display: true, text: "Cumulative business impact over time (IDR M)", color: "#1c2530", font: { weight: "600" } } },
-      scales: { x: axis, y: axis } },
-  });
+  if (!c) return head("Step 6 · Outcome", "Value protected", "Loading…");
+  const o = c.results.optimized, tr = c.results.traffic_only, fi = c.results.fifo;
+  const crit = o.critical_outage_h > 0 || tr.critical_outage_h > 0;
+  return head("Step 6 · Outcome", "Value protected", "The same incident replayed with naive dispatch: what STEVIA's order is worth.") +
+    `<div class="outcome-big">
+      <div class="bn hl"><div class="l">Faster response</div>
+        <div class="v good">${crit ? `${o.critical_outage_h} h` : `${o.all_restored_by_h} h`}</div>
+        <div class="s">${crit ? `critical-site outage, vs ${tr.critical_outage_h} h with traffic-only dispatch` : `to restore all sites, vs ${tr.all_restored_by_h} h with traffic-only dispatch`}</div></div>
+      <div class="bn"><div class="l">Revenue protection</div><div class="v good">IDR ${fmtM(c.savings_vs.fifo.impact_saved_idr)}</div>
+        <div class="s">less business impact than first-come-first-served (−${c.savings_vs.fifo.impact_saved_pct}%), IDR ${fmtM(c.savings_vs.traffic_only.impact_saved_idr)} vs traffic-only</div></div>
+      <div class="bn"><div class="l">Churn prevention</div><div class="v good">${fmtN(c.savings_vs.traffic_only.subscriber_hours_saved)}</div>
+        <div class="s">subscriber-hours of outage avoided vs traffic-only · churn exposure IDR ${fmtM(o.churn_exposure_idr)} vs ${fmtM(tr.churn_exposure_idr)}</div></div>
+      <div class="bn"><div class="l">Field efficiency</div><div class="v">${o.km_driven} km</div><div class="s">driven, vs ${tr.km_driven} km traffic-only and ${fi.km_driven} km FIFO</div></div>
+    </div>
+    <div style="margin-top:14px" class="row-between"><span class="sub">Computed at ${esc(c.now_clock)} · synthetic data</span>
+      <button class="btn accent small" data-ask="Write the bottom-line management report for this incident: revenue protected, churn prevented and faster response versus naive dispatch.">Ask STEVIA for the report</button></div>`;
 }
 
-/* ---------------- Incident view ---------------- */
-function renderView() {
-  const v = S.view;
-  $("clock").textContent = v.status.clock_now;
-  $("events").innerHTML = (v.events || []).slice().reverse().map((e) =>
-    `<li><span class="et">T+${e.at_min} min</span><span class="ek">${esc(e.kind.replace("_", " "))}</span><span>${esc(e.text)}</span></li>`).join("") || '<li class="meta">No events yet.</li>';
-  $("alarmBody").innerHTML = v.alarms.map((a) => `<tr><td>${esc(a.raised_at)}</td><td>${esc(a.site_id)}</td><td class="small">${esc(a.label)}</td></tr>`).join("");
-  $("btnInject").disabled = v.status.scripted_alarms_pending === 0;
-  $("btnInject").textContent = v.status.scripted_alarms_pending ? `New alarm (${v.status.scripted_alarms_pending})` : "No more alarms";
-}
-
-async function loadBriefs() {
-  if (!S.inc) return;
-  const b = await api(`/api/briefs/${S.inc}`);
-  $("briefs").innerHTML = b.briefs.length
-    ? b.briefs.map((x) => `<div class="brief-file">${esc(x.name)}</div>${md(x.markdown)}`).join("")
-    : '<p class="muted">No brief yet. Ask the agent to triage and prioritize this incident.</p>';
-}
-
-async function refreshAll(opts = {}) {
-  if (!S.inc) return;
+/* ================= Data ================= */
+async function refresh(opts = {}) {
   S.view = await api(`/api/incidents/${S.inc}`);
-  renderView();
-  if (opts.replan) {
-    S.plan = await post(`/api/plan/${S.inc}`, { weights: S.weights, team_ids: S.teamIds });
-  } else {
-    S.plan = await api(`/api/plan/${S.inc}`);
-  }
-  drawBase(); drawPlan(); renderPlan();
-  if (S.selected) selectTask(S.selected, false);
-  S.compare = await post(`/api/compare/${S.inc}`, { weights: S.weights, team_ids: S.teamIds });
-  renderCompare();
-  loadBriefs();
+  S.plan = opts.replan ? await post(`/api/plan/${S.inc}`, { weights: S.weights, team_ids: S.teamIds }) : await api(`/api/plan/${S.inc}`);
+  S.compare = null;
+  if (S.step === 6) S.compare = await post(`/api/compare/${S.inc}`, { weights: S.weights, team_ids: S.teamIds });
+  $("clock").textContent = S.view.status.clock_now;
+  if (S.step === 1 && S.streamed) S.shownAlarms = S.view.alarms.length;
+  renderStepper(); drawMap(); renderStep(false);
 }
 
-function banner(text) {
-  const b = $("banner");
-  b.textContent = text; b.hidden = false;
-  clearTimeout(banner._t); banner._t = setTimeout(() => (b.hidden = true), 7000);
+async function selectIncident(id) {
+  S.inc = id; S.step = 1; S.streamed = false; S.streaming = false; S.shownAlarms = 0; S.selected = null; S.fitted = false; S.teamIds = null;
+  S.filters = { prio: new Set(), teams: new Set(), layers: new Set(["healthy"]) }; S.newSites = new Set();
+  const m = incMeta();
+  document.querySelectorAll(".region-btn").forEach((b) => b.classList.toggle("on", b.dataset.region === m.region_code));
+  const reg = (S.network.assumptions.regions || {})[m.region_code];
+  if (reg) map.setView(reg.center, reg.zoom);
+  $("toasts").innerHTML = "";
+  $("chat").innerHTML = "";
+  await refresh();
+  toast("New incident detected", `${m.incident_id} · ${S.view.alarms.length} alarms · ${m.region}`, { label: "Open alarm console", fn: () => { goStep(1).then(streamAlarms); } });
 }
 
-async function withBusy(btn, fn) {
-  btn.disabled = true;
-  try { await fn(); } catch (e) { banner(`Error: ${e.message}`); } finally { btn.disabled = false; }
+/* ================= Agent drawer ================= */
+const QUICK = [
+  ["Triage & prioritize", "Triage this incident, give me the prioritized site fix list with field team routes and the bottom line, then execute the remote resets and dispatch the teams - I will approve each action here."],
+  ["Explain the top P1", "Explain in 4 bullets why the top P1 site is first: traffic, subscribers by segment, business impact and distance."],
+  ["Re-plan after new alarm", "A new alarm arrived. Re-plan, tell me what changed versus the previous plan, and re-dispatch the teams - I will approve it here."],
+  ["Management report", "Write the bottom-line management report for this incident: revenue protected, churn prevented and faster response versus naive dispatch."],
+];
+function openDrawer(prompt) {
+  $("drawer").classList.add("open"); $("drawer").setAttribute("aria-hidden", "false");
+  if (prompt) sendChat(prompt);
 }
-
-/* ---------------- Agent chat ---------------- */
 function addMsg(kind, html) {
   const div = document.createElement("div");
-  div.className = `msg ${kind}`;
-  div.innerHTML = html;
-  $("chat").appendChild(div);
-  $("chat").scrollTop = $("chat").scrollHeight;
+  div.className = `msg ${kind}`; div.innerHTML = html;
+  $("chat").appendChild(div); $("chat").scrollTop = $("chat").scrollHeight;
   return div;
 }
-
 const toolCards = {};
 function onAgentEvent(ev) {
   if (ev.type === "assistant") addMsg("assistant", md(ev.text));
@@ -309,32 +505,25 @@ function onAgentEvent(ev) {
   else if (ev.type === "tool_start") {
     const div = document.createElement("div");
     div.className = "toolcard";
-    const args = Object.entries(ev.args || {}).map(([k, v]) => `${k}=${typeof v === "string" ? v.slice(0, 80) : v}`).join(", ");
+    const args = Object.entries(ev.args || {}).map(([k, v]) => `${k}=${typeof v === "string" ? v.slice(0, 60) : v}`).join(", ");
     div.innerHTML = `<span class="tname">${esc(ev.name)}</span><span class="targs">(${esc(args)})</span>`;
-    $("chat").appendChild(div);
-    toolCards[ev.id] = div;
+    $("chat").appendChild(div); toolCards[ev.id] = div;
   } else if (ev.type === "tool_end") {
     const div = toolCards[ev.id];
-    if (div) {
-      div.classList.add("done");
-      div.insertAdjacentHTML("beforeend", `<details><summary>result</summary><pre>${esc(ev.preview)}</pre></details>`);
-    }
-    if (/prioritize|dispatch|remote_reset|mark_site|write_file/.test(ev.name || "")) refreshAll().catch(() => {});
+    if (div) { div.classList.add("done"); div.insertAdjacentHTML("beforeend", `<details><summary>result</summary><pre>${esc(ev.preview)}</pre></details>`); }
+    if (/prioritize|dispatch|remote_reset|mark_site/.test(ev.name || "")) refresh().catch(() => {});
   } else if (ev.type === "approval") {
-    const div = addMsg("approval", `<h5>Approval required</h5>${ev.actions.map((a) =>
-      `<div class="act-row"><b>${esc(a.name)}</b> <code>${esc(JSON.stringify(a.args))}</code></div>`).join("")}
-      <div class="btns"><button class="btn primary" data-d="approve">Approve</button><button class="btn" data-d="reject">Reject</button></div>`);
+    const div = addMsg("approval", `<h5>Approval required</h5>${ev.actions.map((a) => `<div><b>${esc(a.name)}</b> <code>${esc(JSON.stringify(a.args))}</code></div>`).join("")}
+      <div class="btns"><button class="btn accent small" data-d="approve">Approve</button><button class="btn small" data-d="reject">Reject</button></div>`);
     div.querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => {
-      const type = b.dataset.d;
-      const decisions = ev.actions.map(() => (type === "approve" ? { type: "approve" } : { type: "reject", message: "Rejected by the NOC operator in the console." }));
+      const ok = b.dataset.d === "approve";
       div.querySelectorAll("button").forEach((x) => (x.disabled = true));
-      div.insertAdjacentHTML("beforeend", `<div class="meta">${type === "approve" ? "Approved" : "Rejected"}</div>`);
-      await post("/api/agent/approve", { run_id: S.runId, decisions });
+      div.insertAdjacentHTML("beforeend", `<div class="small muted">${ok ? "Approved" : "Rejected"}</div>`);
+      await post("/api/agent/approve", { run_id: S.runId, decisions: ev.actions.map(() => (ok ? { type: "approve" } : { type: "reject", message: "Rejected by the NOC operator." })) });
     }));
   } else if (ev.type === "error") addMsg("error", esc(ev.text));
   $("chat").scrollTop = $("chat").scrollHeight;
 }
-
 async function sendChat(text) {
   if (!text.trim()) return;
   addMsg("user", esc(text));
@@ -347,47 +536,20 @@ async function sendChat(text) {
   es.onmessage = (m) => {
     const ev = JSON.parse(m.data);
     onAgentEvent(ev);
-    if (ev.type === "done" || ev.type === "error") { es.close(); $("btnSend").disabled = false; refreshAll().catch(() => {}); }
+    if (ev.type === "done" || ev.type === "error") { es.close(); $("btnSend").disabled = false; refresh().catch(() => {}); loadBriefs(); }
   };
   es.onerror = () => { es.close(); $("btnSend").disabled = false; };
 }
-
-/* ---------------- Tune ---------------- */
-function initTune() {
-  const bind = (id, out, key, scale = 1) => {
-    $(id).addEventListener("input", () => { $(out).textContent = $(id).value; S.weights[key] = Number($(id).value) * scale; });
-  };
-  bind("wRev", "vRev", "revenue"); bind("wChurn", "vChurn", "churn"); bind("wSla", "vSla", "sla");
-  bind("wCrit", "vCrit", "critical_penalty_idr_h", 1e6);
-  $("btnApplyTune").addEventListener("click", (e) => withBusy(e.target, async () => {
-    S.teamIds = [...document.querySelectorAll("#teamChecks input:checked")].map((x) => x.value);
-    await refreshAll({ replan: true });
-    document.querySelector('.tab[data-tab="list"]').click();
-  }));
-  $("assumptions").innerHTML = (S.network.assumptions.notes || []).map((n) => `<li>${esc(n)}</li>`).join("") +
-    `<li>Revenue per GB IDR ${fmtN(S.network.assumptions.revenue_per_gb_idr)}, ARPU IDR ${fmtN(S.network.assumptions.arpu_month_idr)}/month.</li>` +
-    Object.values(S.network.assumptions.regions || {}).map((r) => `<li>${esc(r.name)}: ${r.avg_speed_kmh} km/h average, road factor ${r.road_factor}.</li>`).join("");
+async function loadBriefs() {
+  const b = await api(`/api/briefs/${S.inc}`);
+  $("briefs").innerHTML = b.briefs.length ? b.briefs.map((x) => `<div class="brief-file">${esc(x.name)}</div>${md(x.markdown)}`).join("")
+    : '<p class="muted">No brief yet. Ask STEVIA to triage and prioritize this incident.</p>';
 }
 
-function renderTeamChecks() {
-  const inc = S.incidents.find((i) => i.incident_id === S.inc);
-  const avail = S.teamIds || inc.available_teams;
-  $("teamChecks").innerHTML = Object.values(S.teamsById).filter((t) => t.region === inc.region_code).map((t) =>
-    `<label><input type="checkbox" value="${esc(t.team_id)}" ${avail.includes(t.team_id) ? "checked" : ""}><span class="tl" style="background:${t.color}"></span>${esc(t.name)} <span class="sub">${esc(t.capabilities.join(", "))}</span></label>`).join("");
-}
-
-/* ---------------- Wiring ---------------- */
-async function selectIncident(id) {
-  S.inc = id; S.selected = null; S._fitted = false; S.teamIds = null;
-  const incMeta = S.incidents.find((i) => i.incident_id === id);
-  const reg = (S.network.assumptions.regions || {})[incMeta.region_code];
-  document.querySelectorAll(".region-btn").forEach((b) => b.classList.toggle("primary", b.dataset.region === incMeta.region_code));
-  if (reg) map.setView(reg.center, reg.zoom);
-  $("taskDetail").hidden = true;
-  renderTeamChecks();
-  $("chat").innerHTML = "";
-  addMsg("status", `Incident ${esc(id)} selected. Use a quick prompt or ask the agent.`);
-  await refreshAll();
+/* ================= Wiring ================= */
+async function busy(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { await fn(); } catch (e) { toast("Something went wrong", e.message); } finally { if (btn) btn.disabled = false; }
 }
 
 async function init() {
@@ -399,70 +561,66 @@ async function init() {
   const regions = S.network.assumptions.regions || {};
   const groups = {};
   S.incidents.forEach((i) => (groups[i.region_code] = groups[i.region_code] || []).push(i));
-  $("incidentSelect").innerHTML = Object.entries(groups).map(([code, list]) =>
-    `<optgroup label="${esc((regions[code] || {}).name || code)}">` +
-    list.map((i) => `<option value="${esc(i.incident_id)}">${esc(i.incident_id)} · ${esc(i.title)}</option>`).join("") +
-    "</optgroup>").join("");
-  $("regionBtns").innerHTML = Object.entries(groups).map(([code]) =>
-    `<button class="btn region-btn" data-region="${esc(code)}">${esc((regions[code] || {}).name || code)}</button>`).join("");
-  $("regionBtns").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-region]");
-    if (!b) return;
-    const first = groups[b.dataset.region][0];
-    $("incidentSelect").value = first.incident_id;
-    selectIncident(first.incident_id);
-  });
-  initTune();
+  $("incidentSelect").innerHTML = Object.entries(groups).map(([code, list]) => `<optgroup label="${esc((regions[code] || {}).name || code)}">${list.map((i) =>
+    `<option value="${esc(i.incident_id)}">${esc(i.incident_id)} · ${esc(i.title)}</option>`).join("")}</optgroup>`).join("");
+  $("regionBtns").innerHTML = Object.keys(groups).map((code) => `<button class="btn region-btn" data-region="${esc(code)}">${esc((regions[code] || {}).name || code)}</button>`).join("");
+  $("quick").innerHTML = QUICK.map(([l, q]) => `<button data-q="${esc(q)}">${esc(l)}</button>`).join("");
 
-  document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
-    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab.dataset.tab}`));
-    if (tab.dataset.tab === "brief") loadBriefs();
-  }));
-  $("incidentSelect").addEventListener("change", (e) => selectIncident(e.target.value));
-  $("fixBody").addEventListener("click", async (e) => {
-    const rb = e.target.closest("[data-restore]"), rs = e.target.closest("[data-reset]");
-    if (rb) { e.stopPropagation(); await post(`/api/incidents/${S.inc}/restore`, { site_id: rb.dataset.restore }); banner(`${rb.dataset.restore} marked restored - re-planning`); return refreshAll(); }
-    if (rs) { e.stopPropagation(); const r = await post(`/api/incidents/${S.inc}/remote-reset`, { site_id: rs.dataset.reset }); banner(r.message); return refreshAll(); }
-    const tr = e.target.closest("tr[data-task]");
-    if (tr) selectTask(tr.dataset.task);
+  $("regionBtns").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-region]"); if (!b) return;
+    const first = groups[b.dataset.region][0];
+    $("incidentSelect").value = first.incident_id; selectIncident(first.incident_id);
   });
-  $("btnReplan").addEventListener("click", (e) => withBusy(e.target, () => refreshAll({ replan: true })));
-  $("btnInject").addEventListener("click", (e) => withBusy(e.target, async () => {
-    const r = await post(`/api/incidents/${S.inc}/inject`);
-    banner(r.message);
-    await refreshAll({ replan: true });
+  $("incidentSelect").addEventListener("change", (e) => selectIncident(e.target.value));
+  $("stepper").addEventListener("click", (e) => { const b = e.target.closest("[data-step]"); if (b) goStep(+b.dataset.step); });
+  $("btnPrev").addEventListener("click", () => goStep(S.step - 1));
+  $("btnNext").addEventListener("click", () => (S.step < 6 ? goStep(S.step + 1) : selectIncident(S.inc)));
+  $("legend").addEventListener("click", onLegendClick);
+  $("btnAsk").addEventListener("click", () => openDrawer());
+  $("btnCloseDrawer").addEventListener("click", () => { $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); });
+  document.querySelectorAll(".dtab").forEach((t) => t.addEventListener("click", () => {
+    document.querySelectorAll(".dtab").forEach((x) => x.classList.toggle("active", x === t));
+    document.querySelectorAll(".dpanel").forEach((p) => p.classList.toggle("active", p.id === `dpanel-${t.dataset.dtab}`));
+    if (t.dataset.dtab === "brief") loadBriefs();
   }));
-  $("btnAdvance").addEventListener("click", (e) => withBusy(e.target, async () => {
-    const r = await post(`/api/incidents/${S.inc}/advance`, { minutes: 30 });
-    if (r.auto_restored?.length) banner(`Field teams restored: ${r.auto_restored.join(", ")}`);
-    await refreshAll({ replan: true });
-  }));
-  $("btnDispatch").addEventListener("click", (e) => withBusy(e.target, async () => {
-    const r = await post(`/api/incidents/${S.inc}/dispatch`);
-    banner(`Dispatched ${r.work_orders} work orders (${r.plan_id})`);
-    await refreshAll();
-  }));
-  $("btnReset").addEventListener("click", (e) => withBusy(e.target, async () => {
-    if (!confirm("Reset this incident (clock, restored sites, dispatch)?")) return;
-    await post(`/api/incidents/${S.inc}/reset`);
-    S._fitted = false;
-    $("chat").innerHTML = "";
-    await refreshAll({ replan: true });
-  }));
+  $("quick").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (b) sendChat(b.dataset.q); });
   $("btnRefreshBrief").addEventListener("click", loadBriefs);
   $("chatForm").addEventListener("submit", (e) => { e.preventDefault(); const t = $("chatText").value; $("chatText").value = ""; sendChat(t); });
   $("chatText").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("chatForm").requestSubmit(); } });
-  document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
-    document.querySelector('.tab[data-tab="agent"]').click();
-    sendChat(c.dataset.q);
-  }));
-  $("btnNewThread").addEventListener("click", async () => {
-    await post("/api/agent/new-thread", { message: "-", incident_id: S.inc });
-    $("chat").innerHTML = ""; addMsg("status", "New conversation started.");
+  $("btnNewThread").addEventListener("click", async () => { await post("/api/agent/new-thread", { message: "-", incident_id: S.inc }); $("chat").innerHTML = ""; addMsg("status", "New conversation started."); });
+
+  // Step panel actions (delegated).
+  $("stepBody").addEventListener("input", (e) => {
+    const map_ = { wRev: "revenue", wChurn: "churn", wSla: "sla", wCrit: "critical_penalty_idr_h" };
+    const k = map_[e.target.id]; if (!k) return;
+    const v = Number(e.target.value);
+    $(`${e.target.id}v`).textContent = v;
+    S.weights[k] = k === "critical_penalty_idr_h" ? v * 1e6 : v;
+  });
+  $("stepBody").addEventListener("click", async (e) => {
+    const t = e.target;
+    if (t.closest("[data-g]")) return onLegendClick(e);
+    const row = t.closest("tr[data-task]"); if (row && S.step === 3) return selectTask(row.dataset.task);
+    const ask = t.closest("[data-ask]"); if (ask) return openDrawer(ask.dataset.ask);
+    const rs = t.closest("[data-reset]");
+    if (rs) return busy(rs, async () => { const r = await post(`/api/incidents/${S.inc}/remote-reset`, { site_id: rs.dataset.reset }); toast("Remote reset", r.message); await refresh(); });
+    const rd = t.closest("[data-restore]");
+    if (rd) return busy(rd, async () => { await post(`/api/incidents/${S.inc}/restore`, { site_id: rd.dataset.restore, note: "confirmed in console" }); toast("Site restored", `${rd.dataset.restore} confirmed — plan updated`); await refresh({ replan: true }); });
+    switch (t.id) {
+      case "btnStream": return streamAlarms();
+      case "btnApplyTune": return busy(t, () => refresh({ replan: true }));
+      case "btnDispatch": return busy(t, async () => { const r = await post(`/api/incidents/${S.inc}/dispatch`); toast("Plan dispatched", `${r.work_orders} work orders sent to FME teams`); await refresh(); });
+      case "btnAdvance": return busy(t, async () => { const r = await post(`/api/incidents/${S.inc}/advance`, { minutes: 30 }); if (r.auto_restored?.length) toast("Field update", `Restored: ${r.auto_restored.join(", ")}`); await refresh({ replan: true }); });
+      case "btnInject": return busy(t, async () => {
+        const r = await post(`/api/incidents/${S.inc}/inject`);
+        if (r.ok) { r.injection.alarms.forEach((a) => S.newSites.add(a.site_id)); toast("New alarm", r.message); }
+        await refresh({ replan: true });
+      });
+      case "btnReplan": return busy(t, () => refresh({ replan: true }));
+      case "btnReset": return busy(t, async () => { await post(`/api/incidents/${S.inc}/reset`); await selectIncident(S.inc); });
+    }
   });
 
   await selectIncident(S.incidents[0].incident_id);
 }
-
-init().catch((e) => banner(`Failed to load: ${e.message}`));
+init().catch((e) => toast("Failed to load", e.message));
