@@ -76,7 +76,23 @@ def _speed() -> float:
     return region_params()["avg_speed_kmh"]
 
 
+def _point_key(p: tuple[float, float]) -> str:
+    return f"{p[0]:.5f},{p[1]:.5f}"
+
+
+def real_road_km(a: tuple[float, float], b: tuple[float, float]) -> float | None:
+    """Road distance along the route a team would actually drive (GraphHopper /
+    OpenStreetMap, from data/telco/road_matrix.json), or None if not fetched."""
+    hit = data.load_road_matrix().get(f"{_point_key(a)}>{_point_key(b)}")
+    return float(hit[0]) if hit else None
+
+
 def road_km(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Driving distance a -> b: the real road route when it is in the road
+    matrix, otherwise straight line x the region's road factor."""
+    real = real_road_km(a, b)
+    if real is not None:
+        return real
     return haversine_km(a[0], a[1], b[0], b[1]) * region_params()["road_factor"]
 
 
@@ -158,6 +174,33 @@ def _cum_at(arr: list[float], t_h: float) -> float:
         return arr[-1]
     frac = x - i
     return arr[i] + (arr[i + 1] - arr[i]) * frac
+
+
+def potential_horizon_h() -> float:
+    return float(data.load_assumptions().get("potential_impact_horizon_h", 4.0))
+
+
+def _window_impact(incident_id: str, site_id: str, impact: float, start_h: float, end_h: float) -> dict[str, float]:
+    """Business impact (IDR) a site accumulates while down between start_h and end_h."""
+    out = {"revenue": 0.0, "churn": 0.0, "sla": 0.0}
+    if end_h <= start_h:
+        return out
+    cum = _site_cum_curves(incident_id, site_id)
+    for k in out:
+        out[k] = impact * (_cum_at(cum[k], end_h) - _cum_at(cum[k], start_h))
+    return out
+
+
+def potential_impact(incident_id: str, affected: list[dict], now_h: float, horizon_h: float) -> dict[str, float]:
+    """Potential impact: what the affected sites cost over the next horizon_h hours
+    if nothing is fixed. Sites still on battery only count from depletion."""
+    tot = {"revenue": 0.0, "churn": 0.0, "sla": 0.0}
+    end = now_h + horizon_h
+    for aff in affected:
+        w = _window_impact(incident_id, aff["site_id"], aff["impact"], max(now_h, aff["down_at_h"]), end)
+        for k in tot:
+            tot[k] += w[k]
+    return {**{k: round(v) for k, v in tot.items()}, "total": round(sum(tot.values())), "horizon_h": horizon_h}
 
 
 # ---------------------------------------------------------------------------
@@ -684,6 +727,7 @@ def plan_incident(
     teams = sol["teams"]
     a = data.load_assumptions()
     bands = a["priority_bands"]
+    horizon = potential_horizon_h()
 
     rows: list[dict] = []
 
@@ -712,6 +756,7 @@ def plan_incident(
             "impact_rate_idr_h": {"revenue": round(rate["revenue"]), "churn": round(rate["churn"]),
                                   "sla": round(rate["sla"]),
                                   "total": round(rate["revenue"] + rate["churn"] + rate["sla"])},
+            "potential_impact_idr": potential_impact(incident_id, task["affected"], now_h, horizon),
             "battery_remaining_h": round(ttl, 2) if task["battery_remaining_h"] is not None and ttl > 0 else None,
             "down_now": ttl <= 0,
             "weighted_rate": _instant_rate(incident, task, now_h, w),
@@ -827,6 +872,20 @@ def plan_incident(
         }
 
     affected_ids = {sid for r in rows for sid in r["affected_sites"]}
+
+    # Potential impact over the horizon, each site counted once (a site hit by
+    # several tasks keeps its earliest outage and largest impact).
+    union: dict[str, dict] = {}
+    for r in rows:
+        for aff in sol["by_id"][r["task_id"]]["affected"]:
+            u = union.setdefault(aff["site_id"], dict(aff))
+            u["down_at_h"] = min(u["down_at_h"], aff["down_at_h"])
+            u["impact"] = max(u["impact"], aff["impact"])
+    pot_now = potential_impact(incident_id, [u for u in union.values() if u["down_at_h"] <= now_h], now_h, horizon)
+    pot_risk = potential_impact(incident_id, [u for u in union.values() if u["down_at_h"] > now_h], now_h, horizon)
+    potential = {k: pot_now[k] + pot_risk[k] for k in ("revenue", "churn", "sla", "total")}
+    potential.update({"horizon_h": horizon, "from_down_now": pot_now["total"], "from_at_risk": pot_risk["total"]})
+
     summary = {
         "sites_affected": len(affected_ids),
         "tasks": len(rows),
@@ -838,6 +897,10 @@ def plan_incident(
         "traffic_gb_h_down": round(sum(r["traffic_gb_h"] for r in rows if r["down_now"]), 1),
         "impact_rate_idr_h": sum(r["impact_rate_idr_h"]["total"] for r in rows if r["down_now"]),
         "revenue_rate_idr_h": sum(r["impact_rate_idr_h"]["revenue"] for r in rows if r["down_now"]),
+        "churn_rate_idr_h": sum(r["impact_rate_idr_h"]["churn"] for r in rows if r["down_now"]),
+        "sla_rate_idr_h": sum(r["impact_rate_idr_h"]["sla"] for r in rows if r["down_now"]),
+        "at_risk_rate_idr_h": sum(r["impact_rate_idr_h"]["total"] for r in rows if not r["down_now"]),
+        "potential_impact_idr": potential,
         "priority_counts": {p: sum(1 for r in rows if r["priority"] == p) for p in ("P1", "P2", "P3", "P4")},
         "remote_resets": sum(1 for r in rows if r["action"] == "REMOTE_RESET"),
         "blocked": sum(1 for r in rows if r["action"] in ("BLOCKED", "NO_CAPABLE_TEAM")),
@@ -859,7 +922,7 @@ def plan_incident(
         "routes": route_out,
         "region_code": incident.get("region_code", "JKT"),
         "region_params": region_params(),
-        "assumptions_note": "Synthetic data. Impact in IDR per outage hour; travel = straight line x road factor / average regional speed.",
+        "assumptions_note": "Synthetic data. Impact in IDR per outage hour; travel = real road distance (GraphHopper/OpenStreetMap road matrix, else straight line x road factor) / average regional speed.",
     }
     if persist:
         data.save_plan(plan)

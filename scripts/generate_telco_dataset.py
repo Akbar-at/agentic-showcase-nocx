@@ -149,9 +149,9 @@ SUMATRA_CLUSTERS = [
 ]
 
 REGIONS = {
-    "JKT": {"name": "Jakarta", "avg_speed_kmh": 22.0, "road_factor": 1.4, "center": [-6.215, 106.83], "zoom": 12,
+    "JKT": {"name": "Jakarta", "avg_speed_kmh": 22.0, "road_factor": 1.62, "center": [-6.215, 106.83], "zoom": 12,
             "traffic_scale": 1.0},
-    "SUM": {"name": "North Sumatra", "avg_speed_kmh": 38.0, "road_factor": 1.35, "center": [3.35, 98.8], "zoom": 9,
+    "SUM": {"name": "North Sumatra", "avg_speed_kmh": 38.0, "road_factor": 1.48, "center": [3.35, 98.8], "zoom": 9,
             "traffic_scale": 0.55},
 }
 

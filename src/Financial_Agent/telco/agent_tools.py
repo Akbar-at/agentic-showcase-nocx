@@ -29,13 +29,18 @@ def _plan_text(plan: dict, max_rows: int = 25) -> str:
         f"(HVC {s['segments_down']['HVC']:,} / MVC {s['segments_down']['MVC']:,} / LVC {s['segments_down']['LVC']:,}), "
         f"{s['subscribers_at_risk']:,} more at risk on battery, "
         f"business impact IDR {_m(s['impact_rate_idr_h'])}/h (revenue IDR {_m(s['revenue_rate_idr_h'])}/h).",
+        f"Potential impact if nothing is fixed in the next {s['potential_impact_idr']['horizon_h']:g} h: "
+        f"IDR {_m(s['potential_impact_idr']['total'])} (revenue {_m(s['potential_impact_idr']['revenue'])}, "
+        f"churn {_m(s['potential_impact_idr']['churn'])}, SLA {_m(s['potential_impact_idr']['sla'])}; "
+        f"{_m(s['potential_impact_idr']['from_at_risk'])} of it from sites still on battery, "
+        f"which add IDR {_m(s['at_risk_rate_idr_h'])}/h once depleted).",
         f"Priority counts: {s['priority_counts']} | remote resets: {s['remote_resets']} | blocked: {s['blocked']}",
         f"Expected with this plan: total impact IDR {_m(e['total_impact_idr'])} "
         f"(revenue {_m(e['revenue_lost_idr'])}, churn {_m(e['churn_exposure_idr'])}, SLA {_m(e['sla_penalty_idr'])}), "
         f"all restored in {e['all_restored_by_h']} h, critical outage {e['critical_outage_h']} h, {e['km_driven']} km driven.",
         "",
-        "| # | P | Score | Site | Fault | Action | Team/seq | ETA arrive | ETA restore | Traffic GB/h | Subs (HVC) | Impact/h | Key reasons |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| # | P | Score | Site | Fault | Action | Team/seq | ETA arrive | ETA restore | Traffic GB/h | Subs (HVC) | Impact/h | Potential | Key reasons |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in plan["tasks"][:max_rows]:
         team = f"{r['team_name']} #{r['sequence']}" if r["action"] == "DISPATCH" else (r["team_name"] or "-")
@@ -44,7 +49,7 @@ def _plan_text(plan: dict, max_rows: int = 25) -> str:
             f"| {r['rank']} | {r['priority']} | {r['priority_score']} | {r['site_id']} {r['site_name']} | "
             f"{r['fault']} | {r['action']} | {team} | {r['eta_arrival'] or '-'} | {r['eta_restore'] or '-'} | "
             f"{r['traffic_gb_h']} | {r['subscribers_affected']:,} ({r['segments']['HVC']:,}) | "
-            f"{_m(r['impact_rate_idr_h']['total'])} | {reasons} |"
+            f"{_m(r['impact_rate_idr_h']['total'])} | {_m(r['potential_impact_idr']['total'])} | {reasons} |"
         )
     lines.append("")
     lines.append("Routes: " + " || ".join(

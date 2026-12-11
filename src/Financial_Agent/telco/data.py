@@ -36,6 +36,20 @@ def _read_json(path: Path) -> Any:
 
 
 @lru_cache(maxsize=1)
+def load_road_matrix() -> dict[str, list[float]]:
+    """Real road distances, {"lat,lon>lat,lon": [road_km, freeflow_min]}.
+
+    Built by scripts/build_road_matrix.py (GraphHopper Matrix API). Empty when
+    the file is missing or TELCO_ROAD_DISTANCES=0, and the engine then uses
+    straight line x road_factor for every leg.
+    """
+    path = DATA_DIR / "road_matrix.json"
+    if os.getenv("TELCO_ROAD_DISTANCES", "1") == "0" or not path.is_file():
+        return {}
+    return _read_json(path).get("pairs", {})
+
+
+@lru_cache(maxsize=1)
 def load_sites() -> dict[str, dict]:
     """All cell sites keyed by site_id."""
     return {s["site_id"]: s for s in _read_json(DATA_DIR / "sites.json")}

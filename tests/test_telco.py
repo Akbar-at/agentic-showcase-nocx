@@ -207,3 +207,21 @@ def test_field_context_server_tools_registered():
     assert names == {"get_incident_weather", "get_weather_forecast", "get_incident_news", "search_latest_news"}
     for inc in INCIDENTS:
         assert data.load_incident(inc).get("news_queries")
+
+
+def test_potential_impact():
+    plan = engine.plan_incident("INC-JKT-001", persist=False)
+    s = plan["summary"]
+    pot = s["potential_impact_idr"]
+    assert pot["horizon_h"] == engine.potential_horizon_h()
+    assert pot["total"] == pot["revenue"] + pot["churn"] + pot["sla"]
+    assert pot["total"] == pot["from_down_now"] + pot["from_at_risk"]
+    # This incident has sites down now and sites still on battery inside the horizon.
+    assert pot["from_down_now"] > 0 and pot["from_at_risk"] > 0
+    assert s["at_risk_rate_idr_h"] > 0
+    for t in plan["tasks"]:
+        p = t["potential_impact_idr"]
+        assert p["total"] >= 0
+        # A battery site that outlasts the horizon has no potential impact yet.
+        if t["battery_remaining_h"] is not None and t["battery_remaining_h"] >= pot["horizon_h"]:
+            assert p["total"] == 0

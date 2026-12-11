@@ -99,7 +99,11 @@ def summarize_forecast(hourly: dict, hours: int = 12) -> dict:
         "risk": risk,
         "window": f"{times[0][11:16]}–{times[-1][11:16]}",
         "now": {"time": times[0][11:16], "condition": WMO.get(codes[0], f"code {codes[0]}") if codes else "–",
+                "code": codes[0] if codes else None,
                 "temp_c": temp[0] if temp else None, "rain_mm_h": rain[0] if rain else None},
+        # Worst WMO code in the window (higher codes are more severe): drives the "coming" icon.
+        "worst_code": max(codes) if codes else None,
+        "worst_condition": WMO.get(max(codes), f"code {max(codes)}") if codes else None,
         "peak_rain_mm_h": max_rain,
         "peak_rain_at": times[peak_i][11:16] if times else None,
         "total_rain_mm": total_rain,
