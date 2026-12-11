@@ -1,4 +1,4 @@
-"""Native agent tools for the NOCX telecom extension.
+"""Native agent tools for the STEVIA telecom extension.
 
 These are imported into ``Financial_Agent/tools/tools.py`` so the baseline's
 automatic tool discovery registers them. Read-only tools run freely;
@@ -47,7 +47,7 @@ def _plan_text(plan: dict, max_rows: int = 25) -> str:
     lines.append("Routes: " + " || ".join(
         f"{v['team_name']}: " + " -> ".join(st["site_id"] for st in v["stops"]) + f" ({v['km']} km, done {v['done_at']})"
         for v in plan["routes"].values() if v["stops"]))
-    lines.append("The plan is saved and shown on the NOCX console map.")
+    lines.append("The plan is saved and shown on the STEVIA console map.")
     return "\n".join(lines)
 
 
@@ -91,7 +91,7 @@ def prioritize_incident_sites(
 
 @tool
 def compare_dispatch_strategies(incident_id: str) -> str:
-    """Simulate the incident with naive dispatch strategies (FIFO, nearest-first, traffic-only) versus the NOCX plan and report the bottom-line difference (revenue, churn, SLA, subscriber-hours, critical outage, time to restore).
+    """Simulate the incident with naive dispatch strategies (FIFO, nearest-first, traffic-only) versus the STEVIA plan and report the bottom-line difference (revenue, churn, SLA, subscriber-hours, critical outage, time to restore).
 
     Args:
         incident_id: Incident id, e.g. INC-JKT-001.

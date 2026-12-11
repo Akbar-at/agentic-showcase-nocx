@@ -1,5 +1,5 @@
 @echo off
-REM Start the NOCX console (Windows). Usage: run_console.bat [port]
+REM Start the STEVIA console (Windows). Usage: run_console.bat [port]
 cd /d %~dp0
 set PORT=%1
 if "%PORT%"=="" set PORT=8800

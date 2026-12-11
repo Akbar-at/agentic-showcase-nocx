@@ -40,7 +40,7 @@ UNRESOLVED_CAP_H = 12.0      # outage length assumed for tasks nobody can fix
 TX_FAULTS = {"FIBER_CUT", "MW_LINK_DOWN"}
 STRATEGIES = ("optimized", "fifo", "nearest", "traffic_only")
 STRATEGY_LABELS = {
-    "optimized": "NOCX agent plan (impact + distance)",
+    "optimized": "STEVIA plan (impact + distance)",
     "fifo": "First-come-first-served",
     "nearest": "Nearest site first",
     "traffic_only": "Traffic-only ranking",

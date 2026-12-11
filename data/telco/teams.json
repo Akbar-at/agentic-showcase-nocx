@@ -7,7 +7,7 @@
       "power",
       "ran"
     ],
-    "color": "#e6194b",
+    "color": "#b03a2e",
     "region": "JKT"
   },
   {
@@ -18,7 +18,7 @@
       "transmission",
       "ran"
     ],
-    "color": "#3cb44b",
+    "color": "#2e7d4f",
     "region": "JKT"
   },
   {
@@ -30,7 +30,7 @@
       "ran",
       "transmission"
     ],
-    "color": "#4363d8",
+    "color": "#2f5d8a",
     "region": "JKT"
   },
   {
@@ -41,7 +41,7 @@
       "power",
       "transmission"
     ],
-    "color": "#f58231",
+    "color": "#b8691b",
     "region": "JKT"
   },
   {
@@ -52,7 +52,7 @@
       "power",
       "ran"
     ],
-    "color": "#911eb4",
+    "color": "#6b4c9a",
     "region": "JKT"
   },
   {
@@ -63,7 +63,7 @@
       "power",
       "ran"
     ],
-    "color": "#e6194b",
+    "color": "#b03a2e",
     "region": "SUM"
   },
   {
@@ -75,7 +75,7 @@
       "ran",
       "power"
     ],
-    "color": "#3cb44b",
+    "color": "#2e7d4f",
     "region": "SUM"
   },
   {
@@ -86,7 +86,7 @@
       "power",
       "ran"
     ],
-    "color": "#4363d8",
+    "color": "#2f5d8a",
     "region": "SUM"
   },
   {
@@ -97,7 +97,7 @@
       "power",
       "transmission"
     ],
-    "color": "#f58231",
+    "color": "#b8691b",
     "region": "SUM"
   }
 ]

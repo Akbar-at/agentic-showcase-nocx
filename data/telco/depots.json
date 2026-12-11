@@ -2,49 +2,49 @@
   {
     "depot_id": "DEP-SEL",
     "region": "JKT",
-    "name": "South Depot (Cilandak)",
+    "name": "FME Office South (Cilandak)",
     "lat": -6.293,
     "lon": 106.806
   },
   {
     "depot_id": "DEP-PST",
     "region": "JKT",
-    "name": "Central Depot (Cempaka Putih)",
+    "name": "FME Office Central (Cempaka Putih)",
     "lat": -6.178,
     "lon": 106.866
   },
   {
     "depot_id": "DEP-UTR",
     "region": "JKT",
-    "name": "North Depot (Kelapa Gading)",
+    "name": "FME Office North (Kelapa Gading)",
     "lat": -6.153,
     "lon": 106.9
   },
   {
     "depot_id": "DEP-BRT",
     "region": "JKT",
-    "name": "West Depot (Kebon Jeruk)",
+    "name": "FME Office West (Kebon Jeruk)",
     "lat": -6.191,
     "lon": 106.766
   },
   {
     "depot_id": "DEP-MDN",
     "region": "SUM",
-    "name": "Medan Depot (Medan Baru)",
+    "name": "FME Office Medan (Medan Baru)",
     "lat": 3.58,
     "lon": 98.66
   },
   {
     "depot_id": "DEP-DLS",
     "region": "SUM",
-    "name": "Deli Serdang Depot (Lubuk Pakam)",
+    "name": "FME Office Deli Serdang (Lubuk Pakam)",
     "lat": 3.56,
     "lon": 98.865
   },
   {
     "depot_id": "DEP-PMS",
     "region": "SUM",
-    "name": "Siantar Depot (Pematangsiantar)",
+    "name": "FME Office Siantar (Pematangsiantar)",
     "lat": 2.965,
     "lon": 99.055
   }

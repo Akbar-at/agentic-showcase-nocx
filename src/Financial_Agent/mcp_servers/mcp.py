@@ -12,7 +12,7 @@ MCP_SERVERS_CONFIG = {
         "args": [str(Path(__file__).parent / "servers" / "yahoo_finance_server.py")],
         "transport": "stdio",
     },
-    # NOCX extension: simulated OSS/NMS (alarms, site inventory, KPIs,
+    # STEVIA extension: simulated OSS/NMS (alarms, site inventory, KPIs,
     # transmission topology) over the synthetic Jakarta dataset.
     # Tools are exposed as "telco_noc_<tool>".
     "telco_noc": {

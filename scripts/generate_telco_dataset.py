@@ -1,4 +1,4 @@
-"""Generate the synthetic NOCX telecom dataset (Jakarta).
+"""Generate the synthetic STEVIA telecom dataset (Jakarta).
 
 Everything produced here is SYNTHETIC: site positions are near real Jakarta
 neighbourhoods so the map looks credible, but every traffic, subscriber,
@@ -145,25 +145,25 @@ REGIONS = {
 }
 
 DEPOTS = [
-    {"depot_id": "DEP-SEL", "region": "JKT", "name": "South Depot (Cilandak)", "lat": -6.2930, "lon": 106.8060},
-    {"depot_id": "DEP-PST", "region": "JKT", "name": "Central Depot (Cempaka Putih)", "lat": -6.1780, "lon": 106.8660},
-    {"depot_id": "DEP-UTR", "region": "JKT", "name": "North Depot (Kelapa Gading)", "lat": -6.1530, "lon": 106.9000},
-    {"depot_id": "DEP-BRT", "region": "JKT", "name": "West Depot (Kebon Jeruk)", "lat": -6.1910, "lon": 106.7660},
-    {"depot_id": "DEP-MDN", "region": "SUM", "name": "Medan Depot (Medan Baru)", "lat": 3.5800, "lon": 98.6600},
-    {"depot_id": "DEP-DLS", "region": "SUM", "name": "Deli Serdang Depot (Lubuk Pakam)", "lat": 3.5600, "lon": 98.8650},
-    {"depot_id": "DEP-PMS", "region": "SUM", "name": "Siantar Depot (Pematangsiantar)", "lat": 2.9650, "lon": 99.0550},
+    {"depot_id": "DEP-SEL", "region": "JKT", "name": "FME Office South (Cilandak)", "lat": -6.2930, "lon": 106.8060},
+    {"depot_id": "DEP-PST", "region": "JKT", "name": "FME Office Central (Cempaka Putih)", "lat": -6.1780, "lon": 106.8660},
+    {"depot_id": "DEP-UTR", "region": "JKT", "name": "FME Office North (Kelapa Gading)", "lat": -6.1530, "lon": 106.9000},
+    {"depot_id": "DEP-BRT", "region": "JKT", "name": "FME Office West (Kebon Jeruk)", "lat": -6.1910, "lon": 106.7660},
+    {"depot_id": "DEP-MDN", "region": "SUM", "name": "FME Office Medan (Medan Baru)", "lat": 3.5800, "lon": 98.6600},
+    {"depot_id": "DEP-DLS", "region": "SUM", "name": "FME Office Deli Serdang (Lubuk Pakam)", "lat": 3.5600, "lon": 98.8650},
+    {"depot_id": "DEP-PMS", "region": "SUM", "name": "FME Office Siantar (Pematangsiantar)", "lat": 2.9650, "lon": 99.0550},
 ]
 
 TEAMS = [
-    {"team_id": "T-ALPHA", "name": "Team Alpha", "depot_id": "DEP-SEL", "capabilities": ["power", "ran"], "color": "#e6194b"},
-    {"team_id": "T-BRAVO", "name": "Team Bravo", "depot_id": "DEP-SEL", "capabilities": ["transmission", "ran"], "color": "#3cb44b"},
-    {"team_id": "T-CHARLIE", "name": "Team Charlie", "depot_id": "DEP-PST", "capabilities": ["power", "ran", "transmission"], "color": "#4363d8"},
-    {"team_id": "T-DELTA", "name": "Team Delta", "depot_id": "DEP-UTR", "capabilities": ["power", "transmission"], "color": "#f58231"},
-    {"team_id": "T-ECHO", "name": "Team Echo", "depot_id": "DEP-BRT", "capabilities": ["power", "ran"], "color": "#911eb4"},
-    {"team_id": "T-KESAWAN", "name": "Team Kesawan", "depot_id": "DEP-MDN", "capabilities": ["power", "ran"], "color": "#e6194b"},
-    {"team_id": "T-DELI", "name": "Team Deli", "depot_id": "DEP-MDN", "capabilities": ["transmission", "ran", "power"], "color": "#3cb44b"},
-    {"team_id": "T-KUALA", "name": "Team Kuala", "depot_id": "DEP-DLS", "capabilities": ["power", "ran"], "color": "#4363d8"},
-    {"team_id": "T-TOBA", "name": "Team Toba", "depot_id": "DEP-PMS", "capabilities": ["power", "transmission"], "color": "#f58231"},
+    {"team_id": "T-ALPHA", "name": "Team Alpha", "depot_id": "DEP-SEL", "capabilities": ["power", "ran"], "color": "#b03a2e"},
+    {"team_id": "T-BRAVO", "name": "Team Bravo", "depot_id": "DEP-SEL", "capabilities": ["transmission", "ran"], "color": "#2e7d4f"},
+    {"team_id": "T-CHARLIE", "name": "Team Charlie", "depot_id": "DEP-PST", "capabilities": ["power", "ran", "transmission"], "color": "#2f5d8a"},
+    {"team_id": "T-DELTA", "name": "Team Delta", "depot_id": "DEP-UTR", "capabilities": ["power", "transmission"], "color": "#b8691b"},
+    {"team_id": "T-ECHO", "name": "Team Echo", "depot_id": "DEP-BRT", "capabilities": ["power", "ran"], "color": "#6b4c9a"},
+    {"team_id": "T-KESAWAN", "name": "Team Kesawan", "depot_id": "DEP-MDN", "capabilities": ["power", "ran"], "color": "#b03a2e"},
+    {"team_id": "T-DELI", "name": "Team Deli", "depot_id": "DEP-MDN", "capabilities": ["transmission", "ran", "power"], "color": "#2e7d4f"},
+    {"team_id": "T-KUALA", "name": "Team Kuala", "depot_id": "DEP-DLS", "capabilities": ["power", "ran"], "color": "#2f5d8a"},
+    {"team_id": "T-TOBA", "name": "Team Toba", "depot_id": "DEP-PMS", "capabilities": ["power", "transmission"], "color": "#b8691b"},
 ]
 for _t in TEAMS:
     _t["region"] = "SUM" if _t["depot_id"] in ("DEP-MDN", "DEP-DLS", "DEP-PMS") else "JKT"

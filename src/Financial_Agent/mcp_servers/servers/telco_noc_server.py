@@ -1,4 +1,4 @@
-"""Telco NOC MCP server - simulated OSS/NMS for the NOCX extension.
+"""Telco NOC MCP server - simulated OSS/NMS for the STEVIA extension.
 
 In a real operator the agent would reach the fault-management (alarms),
 inventory (sites, topology) and performance-management (KPIs) systems
@@ -159,7 +159,7 @@ def network_summary() -> str:
         "critical_sites": {s["site_id"]: s["critical"] for s in sites.values() if s.get("critical")},
         "depots": list(data.load_depots().values()),
         "teams": list(data.load_teams().values()),
-        "note": "Synthetic data for the NOCX lab.",
+        "note": "Synthetic data for the STEVIA lab.",
     })
 
 

@@ -1,4 +1,4 @@
-"""Tests for the NOCX telecom extension (no network, no API key needed).
+"""Tests for the STEVIA telecom extension (no network, no API key needed).
 
 Run from the project root:  python -m pytest tests/test_telco.py
 """

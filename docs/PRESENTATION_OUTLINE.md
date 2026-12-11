@@ -1,6 +1,8 @@
-# NOCX — 8-minute presentation outline
+# STEVIA — 8-minute presentation outline
 
-Group NOCX · Option 4 · Financial Agent baseline → Telecom Incident Site-Fix Prioritization
+STEVIA (Smart Telecom Event & Value Impact Agent) · Group NOCX · Option 4 · Revenue-at-Risk Incident Prioritization & Dispatch Agent
+
+Pillars (MECE): 1. Triage · 2. Impact · 3. Dispatch · 4. Prove & adapt — business value is the outcome of all four.
 
 | Time | Slide / demo | Key message | Speaker |
 |---|---|---|---|

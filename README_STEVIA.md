@@ -1,12 +1,19 @@
-# NOCX — Telecom Incident Site-Fix Prioritization Agent
+# STEVIA — Smart Telecom Event & Value Impact Agent
 
-**Group NOCX · Option 4** — Financial Agent baseline extended into telecom with **Skills + Tools + RAG + MCP** and a **map console**.
+**Group NOCX · Option 4 · PLA project:** Revenue-at-Risk Incident Prioritization & Dispatch Agent —
+Financial Agent baseline extended into telecom with **Skills + Tools + RAG + MCP** and a **map console**.
 
-> When a multi-site incident occurs there are more broken sites than field teams. NOCX produces the
-> **prioritized site fix list** — which site first, which team, in which route order — ranked by business
-> impact (revenue, churn, enterprise SLA, critical sites) and **distance between sites**, and shows it on a map.
->
-> **Bottom line:** faster response to failure · revenue protection · churn prevention.
+**Objective:** minimise revenue loss and churn exposure during network incidents by restoring the most
+business value per hour — the right field team, to the right site, in the right order.
+
+| Pillar | Question it answers | What STEVIA does |
+|---|---|---|
+| **1. Triage** | What is really broken? | Correlates alarms to root causes (a hub fault isolates downstream sites), separates sites down from sites at risk (battery), flags remote-fixable faults |
+| **2. Impact** | What does each outage cost per hour? | Revenue at risk (traffic at that hour minus neighbour coverage), enterprise SLA exposure, churn exposure (repeat failures), critical-service obligations |
+| **3. Dispatch** | Who goes where, in what order? | Team capability, distance-aware routes (travel time and km), remote reset first, blocked/unsafe access, human approval before acting |
+| **4. Prove & adapt** | Did it work, and what changed? | Re-plans on new alarms / restored sites; measures revenue protected, churn avoided and time saved vs FIFO, nearest-first and traffic-only |
+
+**Bottom line:** faster response to failure · revenue protection · churn prevention.
 
 All data is **synthetic** (two regions: **Jakarta** and **North Sumatra**).
 
@@ -141,7 +148,7 @@ python -m pytest tests/test_telco.py
 
 1. **Jakarta, INC-JKT-001** — show the map: 17 alarms → hub **5** (Kuningan fiber cut, dashed lines to 3 isolated sites), hospital ✚, team routes. KPI strip: sites down, subscribers, IDR/h at risk.
 2. **Agent tab → "Triage & prioritize"** — watch the tool cards: skill → MCP alarms/topology → RAG SOPs → engine → comparison → brief. Approve the **remote reset** and **dispatch** cards.
-3. **Bottom line tab** — stacked bar + cumulative curve: NOCX plan vs FIFO / nearest / traffic-only (IDR saved, subscriber-hours, hospital outage 2 h vs 6 h).
+3. **Bottom line tab** — stacked bar + cumulative curve: STEVIA plan vs FIFO / nearest / traffic-only (IDR saved, subscriber-hours, hospital outage 2 h vs 6 h).
 4. **New alarm** (RSCM hospital on battery) → re-plan: the hospital jumps to P1 and the nearest capable team is re-routed; teams already on site stay locked.
 5. **North Sumatra** — long distances (Medan ↔ Siantar ↔ Lake Toba), landslide-blocked Sibolangit, hub isolating the Karo highlands: distance-aware routing saves ~21% impact and ~200 km of driving.
 6. **Tune tab** — raise the SLA weight ("protect enterprise customers") → re-plan shows business districts move up.

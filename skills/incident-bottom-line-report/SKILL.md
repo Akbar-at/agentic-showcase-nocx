@@ -1,6 +1,6 @@
 ---
 name: incident-bottom-line-report
-description: Write a management report on an incident's business impact - revenue protected, churn prevented, SLA exposure, critical-service outage and response time - comparing the NOCX plan with naive dispatch strategies. Use when the user asks for the business case, bottom line, management summary, revenue protected, or an executive report.
+description: Write a management report on an incident's business impact - revenue protected, churn prevented, SLA exposure, critical-service outage and response time - comparing the STEVIA plan with naive dispatch strategies. Use when the user asks for the business case, bottom line, management summary, revenue protected, or an executive report.
 ---
 
 # Incident Bottom-Line Report
@@ -20,7 +20,7 @@ description: Write a management report on an incident's business impact - revenu
 # Bottom line - <INCIDENT_ID>: <title>
 
 ## Headline
-One sentence: "The NOCX plan protects IDR X (Y%) versus traffic-only ranking and restores
+One sentence: "The STEVIA plan protects IDR X (Y%) versus traffic-only ranking and restores
 critical sites Z hours sooner."
 
 ## Results by strategy

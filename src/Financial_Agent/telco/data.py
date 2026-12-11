@@ -1,4 +1,4 @@
-"""Data access and mutable incident state for the NOCX telecom extension.
+"""Data access and mutable incident state for the STEVIA telecom extension.
 
 Static (synthetic) reference data lives in ``data/telco`` and is produced by
 ``scripts/generate_telco_dataset.py``. Mutable state per incident (simulation

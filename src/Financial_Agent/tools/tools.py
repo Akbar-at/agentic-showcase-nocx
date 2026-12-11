@@ -579,7 +579,7 @@ def generate_image(
 
 
 # ---------------------------------------------------------------------------
-# NOCX telecom extension: incident site-fix prioritization tools.
+# STEVIA telecom extension: incident site-fix prioritization tools.
 # Importing them here registers them through the automatic discovery above.
 # ---------------------------------------------------------------------------
 from Financial_Agent.telco.agent_tools import (  # noqa: E402,F401

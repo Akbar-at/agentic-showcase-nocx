@@ -1,4 +1,4 @@
-"""NOCX console - web UI for incident site-fix prioritization.
+"""STEVIA console - web UI for incident site-fix prioritization.
 
 Run from the project root (with the venv active):
 
@@ -36,10 +36,10 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from Financial_Agent.telco import data, engine, operations, rag  # noqa: E402
 
-logger = logging.getLogger("nocx.console")
+logger = logging.getLogger("stevia.console")
 STATIC = Path(__file__).parent / "static"
 
-app = FastAPI(title="NOCX Console")
+app = FastAPI(title="STEVIA Console")
 
 # Optional HTTP Basic login for the whole console (pages, API and SSE).
 # Enabled when CONSOLE_USER and CONSOLE_PASSWORD are set (e.g. in .env);
@@ -65,7 +65,7 @@ async def basic_auth(request, call_next):
         except Exception:  # noqa: BLE001
             pass
     return Response("Login required", status_code=401,
-                    headers={"WWW-Authenticate": 'Basic realm="NOCX Console"'})
+                    headers={"WWW-Authenticate": 'Basic realm="STEVIA Console"'})
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -260,7 +260,7 @@ class AgentHost:
         with self._lock:
             if self._agent is None:
                 from Financial_Agent.core.agent import setup_agent
-                self._agent = setup_agent(conversation_name="nocx-console")
+                self._agent = setup_agent(conversation_name="stevia-console")
             return self._agent
 
     def thread_for(self, incident_id: str | None) -> str:

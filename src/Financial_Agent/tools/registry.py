@@ -75,7 +75,7 @@ TOOL_INTERRUPT_CONFIG = {
     "web_search": False,  # Read-only web search.
     "database_search": False,  # Read-only database lookup.
     "get_company_profile": False,
-    # NOCX telecom extension: read-only tools run freely ...
+    # STEVIA telecom extension: read-only tools run freely ...
     "prioritize_incident_sites": False,
     "compare_dispatch_strategies": False,
     "search_noc_knowledge": False,
